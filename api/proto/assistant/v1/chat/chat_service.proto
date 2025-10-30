@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package assistant.v1.chat;
+
+import "assistant/v1/chat/chat.proto";
+import "assistant/v1/rag/rag.proto";
+import "assistant/v1/message/message.proto";
+
+import "google/protobuf/empty.proto";
+
+option go_package = "github.com/Mikhail-cWc/Sales-Assistant/api/gen/go/assistant/v1/chat;chat";
+
+service ChatService {
+  // Create a new dialog
+  rpc CreateDialog(google.protobuf.Empty) returns (Dialog);
+  
+  // List all dialogs for a user
+  rpc ListDialogs(ListDialogsRequest) returns (ListDialogsResponse);
+  
+  // Delete a dialog
+  rpc DeleteDialog(DeleteDialogRequest) returns (google.protobuf.Empty);
+  
+  // Send a message and get a response
+  rpc SendMessage(SendMessageRequest) returns (stream SendMessageResponse);
+  
+  // List messages for a dialog
+  rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse);
+}
+
+message ListDialogsRequest {
+  int64 page_size = 1;
+  string page_token = 2;
+}
+
+message ListDialogsResponse {
+  repeated Dialog dialogs = 1;
+  string next_page_token = 2;
+}
+
+message DeleteDialogRequest {
+  string dialog_id = 1;
+}
+
+message SendMessageRequest {
+  string dialog_id = 1;
+  string content = 2;
+  assistant.v1.message.MessageType message_type = 3;
+}
+
+message SendMessageResponse {
+  oneof response {
+    string chunk = 1;
+    assistant.v1.message.Message complete_message = 3;
+    assistant.v1.rag.RAGMetadata rag_metadata = 4;
+  }
+}
+
+message ListMessagesRequest {
+  string dialog_id = 1;
+  int64 page_size = 2;
+  string page_token = 3;
+}
+
+message ListMessagesResponse {
+  repeated assistant.v1.message.Message messages = 1;
+  string next_page_token = 2;
+}
+
