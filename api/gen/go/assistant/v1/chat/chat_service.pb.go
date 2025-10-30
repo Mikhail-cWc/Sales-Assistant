@@ -317,11 +317,11 @@ type SendMessageResponse_Chunk struct {
 }
 
 type SendMessageResponse_CompleteMessage struct {
-	CompleteMessage *message.Message `protobuf:"bytes,3,opt,name=complete_message,json=completeMessage,proto3,oneof"`
+	CompleteMessage *message.Message `protobuf:"bytes,2,opt,name=complete_message,json=completeMessage,proto3,oneof"`
 }
 
 type SendMessageResponse_RagMetadata struct {
-	RagMetadata *rag.RAGMetadata `protobuf:"bytes,4,opt,name=rag_metadata,json=ragMetadata,proto3,oneof"`
+	RagMetadata *rag.RAGMetadata `protobuf:"bytes,3,opt,name=rag_metadata,json=ragMetadata,proto3,oneof"`
 }
 
 func (*SendMessageResponse_Chunk) isSendMessageResponse_Response() {}
@@ -462,8 +462,8 @@ const file_assistant_v1_chat_chat_service_proto_rawDesc = "" +
 	"\fmessage_type\x18\x03 \x01(\x0e2!.assistant.v1.message.MessageTypeR\vmessageType\"\xc9\x01\n" +
 	"\x13SendMessageResponse\x12\x16\n" +
 	"\x05chunk\x18\x01 \x01(\tH\x00R\x05chunk\x12J\n" +
-	"\x10complete_message\x18\x03 \x01(\v2\x1d.assistant.v1.message.MessageH\x00R\x0fcompleteMessage\x12B\n" +
-	"\frag_metadata\x18\x04 \x01(\v2\x1d.assistant.v1.rag.RAGMetadataH\x00R\vragMetadataB\n" +
+	"\x10complete_message\x18\x02 \x01(\v2\x1d.assistant.v1.message.MessageH\x00R\x0fcompleteMessage\x12B\n" +
+	"\frag_metadata\x18\x03 \x01(\v2\x1d.assistant.v1.rag.RAGMetadataH\x00R\vragMetadataB\n" +
 	"\n" +
 	"\bresponse\"n\n" +
 	"\x13ListMessagesRequest\x12\x1b\n" +

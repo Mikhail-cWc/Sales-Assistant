@@ -50,8 +50,8 @@ message SendMessageRequest {
 message SendMessageResponse {
   oneof response {
     string chunk = 1;
-    assistant.v1.message.Message complete_message = 3;
-    assistant.v1.rag.RAGMetadata rag_metadata = 4;
+    assistant.v1.message.Message complete_message = 2;
+    assistant.v1.rag.RAGMetadata rag_metadata = 3;
   }
 }
 

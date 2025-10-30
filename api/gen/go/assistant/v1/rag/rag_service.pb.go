@@ -171,7 +171,7 @@ type GenerateAnswerResponse_CompleteAnswer struct {
 }
 
 type GenerateAnswerResponse_Metadata struct {
-	Metadata *RAGMetadata `protobuf:"bytes,4,opt,name=metadata,proto3,oneof"`
+	Metadata *RAGMetadata `protobuf:"bytes,3,opt,name=metadata,proto3,oneof"`
 }
 
 func (*GenerateAnswerResponse_Chunk) isGenerateAnswerResponse_Response() {}
@@ -192,7 +192,7 @@ const file_assistant_v1_rag_rag_service_proto_rawDesc = "" +
 	"\x16GenerateAnswerResponse\x12\x16\n" +
 	"\x05chunk\x18\x01 \x01(\tH\x00R\x05chunk\x12)\n" +
 	"\x0fcomplete_answer\x18\x02 \x01(\tH\x00R\x0ecompleteAnswer\x12;\n" +
-	"\bmetadata\x18\x04 \x01(\v2\x1d.assistant.v1.rag.RAGMetadataH\x00R\bmetadataB\n" +
+	"\bmetadata\x18\x03 \x01(\v2\x1d.assistant.v1.rag.RAGMetadataH\x00R\bmetadataB\n" +
 	"\n" +
 	"\bresponse2s\n" +
 	"\n" +
