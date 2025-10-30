@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package assistant.v1.rag;
+
+import "assistant/v1/rag/rag.proto";
+import "assistant/v1/message/message.proto";
+
+option go_package = "github.com/Mikhail-cWc/Sales-Assistant/api/gen/go/assistant/v1/rag;rag";
+
+service RAGService {
+  // Generate answer
+  rpc GenerateAnswer(GenerateAnswerRequest) returns (stream GenerateAnswerResponse);
+}
+
+message GenerateAnswerRequest {
+  string query = 1;
+  repeated assistant.v1.message.Message context = 2;
+  int64 top_k = 3;
+}
+
+message GenerateAnswerResponse {
+  oneof response {
+    string chunk = 1;
+    string complete_answer = 2;
+    RAGMetadata metadata = 4;
+  }
+}
