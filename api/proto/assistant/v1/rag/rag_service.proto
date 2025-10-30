@@ -22,6 +22,6 @@ message GenerateAnswerResponse {
   oneof response {
     string chunk = 1;
     string complete_answer = 2;
-    RAGMetadata metadata = 4;
+    RAGMetadata metadata = 3;
   }
 }
