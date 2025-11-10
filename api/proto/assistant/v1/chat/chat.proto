@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package assistant.v1.chat;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Mikhail-cWc/Sales-Assistant/api/gen/go/assistant/v1/chat;chat";
+
+message Dialog {
+  string dialog_id = 1;
+  google.protobuf.Timestamp created_at = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
