@@ -3,17 +3,15 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional
 
-import requests
-
 # Добавляем родительскую директорию в PYTHONPATH для импорта модуля app
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
 import logging
 
+from app.embeddings import OpenAICompatibleEmbeddings
 from app.vectore_store.qdrant import QdrantVectorStoreManager
 from langchain_core.documents import Document
-from langchain_core.embeddings import Embeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
 
@@ -21,36 +19,11 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 
-class CustomOpenAICompatibleEmbeddings(Embeddings):
-    def __init__(self, base_url: str, model: str, api_key: str = "not-needed"):
-        self.base_url = base_url.rstrip("/")
-        self.model = model
-        self.api_key = api_key
-        self.embeddings_endpoint = f"{self.base_url}/embeddings"
-
-    def embed_documents(self, texts: List[str]) -> List[List[float]]:
-        response = requests.post(
-            self.embeddings_endpoint,
-            json={
-                "input": texts,
-                "model": self.model,
-            },
-            headers={"Content-Type": "application/json"},
-        )
-        response.raise_for_status()
-        data = response.json()
-        logger.info(f"Data: {data}")
-        return [item["embedding"] for item in data["data"]]
-
-    def embed_query(self, text: str) -> List[float]:
-        return self.embed_documents([text])[0]
-
-
 def get_embeddings():
-    return CustomOpenAICompatibleEmbeddings(
-        base_url="http://127.0.0.1:1234/v1",
-        model="text-embedding-qwen3-embedding-0.6b",
+    return OpenAICompatibleEmbeddings(
         api_key="not-needed-for-local",
+        model="text-embedding-qwen3-embedding-0.6b",
+        base_url="http://127.0.0.1:1234/v1",
     )
 
 
