@@ -1,14 +1,17 @@
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
+
+from ..models.cache import CacheEntry
 
 
 class VectorStoreManager(ABC):
     """
     Абстрактный базовый класс для работы с векторными хранилищами.
+    Определяет интерфейс для работы с документами и кэшем.
     """
 
     COLLECTION_DOCUMENTS = "documents"
@@ -27,11 +30,11 @@ class VectorStoreManager(ABC):
     @abstractmethod
     def add_documents(
         self,
-        documents: List[Document],
+        documents: list[Document],
         source: Optional[str] = None,
-        tags: Optional[List[str]] = None,
-        metadata: Optional[Dict[str, Any]] = None,
-    ) -> List[str]:
+        tags: Optional[list[str]] = None,
+        metadata: Optional[dict[str, Any]] = None,
+    ) -> list[str]:
         """
         Добавляет документы в коллекцию documents.
 
@@ -45,8 +48,8 @@ class VectorStoreManager(ABC):
 
     @abstractmethod
     def search_documents(
-        self, query: str, k: int = 5, filter: Optional[Dict[str, Any]] = None
-    ) -> List[Document]:
+        self, query: str, k: int = 5, filter: Optional[dict[str, Any]] = None
+    ) -> list[Document]:
         """
         Поиск похожих документов в коллекции documents.
 
@@ -59,8 +62,8 @@ class VectorStoreManager(ABC):
 
     @abstractmethod
     def search_documents_with_score(
-        self, query: str, k: int = 5, filter: Optional[Dict[str, Any]] = None
-    ) -> List[tuple[Document, float]]:
+        self, query: str, k: int = 5, filter: Optional[dict[str, Any]] = None
+    ) -> list[tuple[Document, float]]:
         """
         Поиск документов с оценкой схожести.
 
@@ -73,29 +76,43 @@ class VectorStoreManager(ABC):
 
     @abstractmethod
     def add_to_cache(
-        self, query_text: str, response: str, timestamp: Optional[datetime] = None
+        self,
+        entry: CacheEntry | None = None,
+        query_text: str | None = None,
+        response: str | None = None,
+        timestamp: Optional[datetime] = None,
     ) -> str:
         """
         Добавляет запись в semantic_cache.
 
-        :param query_text: Текст запроса пользователя
-        :param response: Ответ от RAG
+        :param entry: Объект CacheEntry (приоритет над отдельными параметрами)
+        :type entry: CacheEntry | None
+        :param query_text: Текст запроса пользователя (если entry не указан)
+        :type query_text: str | None
+        :param response: Ответ от RAG (если entry не указан)
+        :type response: str | None
         :param timestamp: Время создания (по умолчанию текущее время)
+        :type timestamp: Optional[datetime]
         :returns: ID добавленной записи
+        :rtype: str
         """
         pass
 
     @abstractmethod
     def search_cache(
         self, query: str, k: int = 1, score_threshold: Optional[float] = None
-    ) -> Optional[Dict[str, Any]]:
+    ) -> Optional[CacheEntry]:
         """
         Ищет в semantic_cache похожий запрос.
 
         :param query: Поисковый запрос
+        :type query: str
         :param k: Количество результатов
+        :type k: int
         :param score_threshold: Минимальный порог схожести (0-1)
-        :returns: Словарь с query_text, response, timestamp или None если не найдено
+        :type score_threshold: Optional[float]
+        :returns: Объект CacheEntry или None если не найдено
+        :rtype: Optional[CacheEntry]
         """
         pass
 
