@@ -143,6 +143,10 @@ class OpenRouterLLM(BaseLLM):
                 )
 
                 response.raise_for_status()
+
+                if response.encoding is None or response.encoding.lower() != "utf-8":
+                    response.encoding = "utf-8"
+
                 return response
 
             except Timeout as e:
@@ -233,7 +237,6 @@ class OpenRouterLLM(BaseLLM):
 
                 data_str = line[len("data: ") :].strip()
 
-                # Конец стрима
                 if data_str == "[DONE]":
                     logger.debug(f"Stream completed: {chunk_count} chunks")
                     break
@@ -248,11 +251,16 @@ class OpenRouterLLM(BaseLLM):
                     content = delta.get("content")
 
                     if content:
+                        if isinstance(content, bytes):
+                            content = content.decode("utf-8")
+                        elif not isinstance(content, str):
+                            content = str(content)
+
                         chunk_count += 1
                         yield content
 
                 except json.JSONDecodeError as e:
-                    logger.warning(f"Failed to parse stream chunk: {e}, data: {data_str}")
+                    logger.warning(f"Failed to parse stream chunk: {e}, data: {data_str[:100]}")
                     continue
                 except (KeyError, IndexError) as e:
                     logger.warning(f"Unexpected stream chunk structure: {e}")
@@ -358,11 +366,16 @@ class OpenRouterLLM(BaseLLM):
                     content = delta.get("content")
 
                     if content:
+                        if isinstance(content, bytes):
+                            content = content.decode("utf-8")
+                        elif not isinstance(content, str):
+                            content = str(content)
+
                         chunk_count += 1
                         yield content
 
                 except json.JSONDecodeError as e:
-                    logger.warning(f"Failed to parse stream chunk: {e}, data: {data_str}")
+                    logger.warning(f"Failed to parse stream chunk: {e}, data: {data_str[:100]}")
                     continue
                 except (KeyError, IndexError) as e:
                     logger.warning(f"Unexpected stream chunk structure: {e}")
