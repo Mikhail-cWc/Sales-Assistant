@@ -1,4 +1,5 @@
 # other
+services/rag-service/rag_eval
 NOTES
 .cursor
 .vscode
