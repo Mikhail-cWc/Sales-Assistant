@@ -1,12 +1,20 @@
 import logging
+import uuid
 from datetime import datetime
 from typing import Any, Optional
 
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
-from langchain_qdrant import QdrantVectorStore
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, VectorParams
+from qdrant_client.models import (
+    Distance,
+    FieldCondition,
+    Filter,
+    MatchValue,
+    PointStruct,
+    ScoredPoint,
+    VectorParams,
+)
 
 from ..models.cache import CacheEntry
 from .base import VectorStoreManager
@@ -17,6 +25,8 @@ logger = logging.getLogger(__name__)
 class QdrantVectorStoreManager(VectorStoreManager):
     """
     Реализация VectorStoreManager для Qdrant.
+
+    Работает напрямую с QdrantClient без промежуточных обёрток.
     """
 
     def __init__(self, qdrant_url: str, embeddings: Embeddings, vector_size: int = 1536):
@@ -33,18 +43,6 @@ class QdrantVectorStoreManager(VectorStoreManager):
             raise
 
         self._ensure_collections()
-
-        self.documents_store = QdrantVectorStore(
-            client=self.client,
-            collection_name=self.COLLECTION_DOCUMENTS,
-            embedding=embeddings,
-        )
-
-        self.cache_store = QdrantVectorStore(
-            client=self.client,
-            collection_name=self.COLLECTION_SEMANTIC_CACHE,
-            embedding=embeddings,
-        )
 
     def _ensure_collections(self):
         try:
@@ -79,47 +77,162 @@ class QdrantVectorStoreManager(VectorStoreManager):
         metadata: Optional[dict[str, Any]] = None,
     ) -> list[str]:
         enriched_docs = []
+        custom_ids = []
+
         for doc in documents:
             doc_metadata = doc.metadata.copy()
+
+            custom_id = doc_metadata.get("id")
+            if custom_id:
+                custom_ids.append(custom_id)
+            else:
+                custom_ids.append(None)
 
             if source:
                 doc_metadata["source"] = source
             if tags:
-                doc_metadata["tag"] = tags
+                existing_tags = doc_metadata.get("tags", [])
+                if isinstance(existing_tags, list):
+                    doc_metadata["tags"] = list(set(existing_tags + tags))
+                else:
+                    doc_metadata["tags"] = tags
             if metadata:
-                doc_metadata["metadata"] = metadata
+                existing_metadata = doc_metadata.get("metadata", {})
+                if isinstance(existing_metadata, dict):
+                    existing_metadata.update(metadata)
+                    doc_metadata["metadata"] = existing_metadata
+                else:
+                    doc_metadata["metadata"] = metadata
+
+            if "tags" in doc_metadata:
+                doc_metadata["tag"] = doc_metadata["tags"]
 
             enriched_doc = Document(page_content=doc.page_content, metadata=doc_metadata)
             enriched_docs.append(enriched_doc)
 
         try:
-            ids = self.documents_store.add_documents(enriched_docs)
-            logger.info(f"Added {len(ids)} documents to '{self.COLLECTION_DOCUMENTS}'")
-            return ids
+            points = []
+            returned_ids = []
+
+            for i, doc in enumerate(enriched_docs):
+                embedding = self.embeddings.embed_query(doc.page_content)
+
+                point_id = custom_ids[i] if custom_ids[i] else str(uuid.uuid4())
+                returned_ids.append(point_id)
+
+                try:
+                    uuid_obj = uuid.UUID(point_id)
+                    final_id = str(uuid_obj)
+                except (ValueError, TypeError):
+                    final_id = abs(hash(point_id)) % (2**63)
+
+                payload = doc.metadata.copy()
+                payload["page_content"] = doc.page_content
+
+                if i == 0:
+                    logger.info(f"Sample payload keys: {list(payload.keys())}")
+                    logger.info(
+                        f"Sample payload sample (first 3 keys): {dict(list(payload.items())[:3])}"
+                    )
+
+                point = PointStruct(
+                    id=final_id,
+                    vector=embedding,
+                    payload=payload,
+                )
+                points.append(point)
+
+            self.client.upsert(
+                collection_name=self.COLLECTION_DOCUMENTS,
+                points=points,
+            )
+
+            logger.info(f"Added {len(returned_ids)} documents to '{self.COLLECTION_DOCUMENTS}'")
+
+            if points:
+                sample_id = points[0].id
+                try:
+                    result = self.client.retrieve(
+                        collection_name=self.COLLECTION_DOCUMENTS,
+                        ids=[sample_id],
+                        with_payload=True,
+                    )
+                    if result:
+                        logger.info(
+                            f"Verified saved payload keys: {list(result[0].payload.keys())}"
+                        )
+                        logger.info(
+                            f"Verified saved payload sample: {dict(list(result[0].payload.items())[:3])}"
+                        )
+                except Exception as e:
+                    logger.warning(f"Could not verify saved data: {e}")
+
+            return returned_ids
         except Exception as e:
             logger.error(f"Failed to add documents: {e}")
             raise
 
+    def _build_filter(self, filter_dict: Optional[dict[str, Any]]) -> Optional[Filter]:
+        """
+        Преобразует словарь фильтров в объект Filter для Qdrant.
+
+        :param filter_dict: Словарь с условиями фильтрации (например, {"source": "manual.pdf"})
+        :returns: Объект Filter или None
+        """
+        if not filter_dict:
+            return None
+
+        conditions = []
+        for key, value in filter_dict.items():
+            conditions.append(
+                FieldCondition(
+                    key=key,
+                    match=MatchValue(value=value),
+                )
+            )
+
+        if len(conditions) == 1:
+            return Filter(must=conditions)
+        elif len(conditions) > 1:
+            return Filter(must=conditions)
+        else:
+            return None
+
     def search_documents(
-        self, query: str, k: int = 5, filter: Optional[dict[str, Any]] = None
+        self,
+        query: str,
+        k: int = 5,
+        filter: Optional[dict[str, Any]] = None,
+        return_scores: bool = False,
     ) -> list[Document]:
         try:
-            if filter:
-                return self.documents_store.similarity_search(query, k=k, filter=filter)
-            return self.documents_store.similarity_search(query, k=k)
+            query_embedding = self.embeddings.embed_query(query)
+
+            qdrant_filter = self._build_filter(filter)
+
+            search_result = self.client.search(
+                collection_name=self.COLLECTION_DOCUMENTS,
+                query_vector=query_embedding,
+                limit=k,
+                query_filter=qdrant_filter,
+                with_payload=True,
+                with_vectors=False,
+            )
+
+            documents = []
+            for result in search_result:
+                payload = result.payload.copy()
+                page_content = payload.pop("page_content", "")
+                score = result.score
+                doc = Document(page_content=page_content, metadata=payload)
+                documents.append((doc, score))
+
+            if return_scores:
+                return documents
+            else:
+                return [doc for doc, _ in documents]
         except Exception as e:
             logger.error(f"Failed to search documents: {e}")
-            raise
-
-    def search_documents_with_score(
-        self, query: str, k: int = 5, filter: Optional[dict[str, Any]] = None
-    ) -> list[tuple[Document, float]]:
-        try:
-            if filter:
-                return self.documents_store.similarity_search_with_score(query, k=k, filter=filter)
-            return self.documents_store.similarity_search_with_score(query, k=k)
-        except Exception as e:
-            logger.error(f"Failed to search documents with score: {e}")
             raise
 
     def add_to_cache(
@@ -145,21 +258,36 @@ class QdrantVectorStoreManager(VectorStoreManager):
                 timestamp=timestamp,
             )
 
-        doc = Document(
-            page_content=cache_entry.query_text,
-            metadata={
+        try:
+            query_embedding = self.embeddings.embed_query(cache_entry.query_text)
+
+            entry_id = str(uuid.uuid4())
+            try:
+                uuid_obj = uuid.UUID(entry_id)
+                final_id = str(uuid_obj)
+            except (ValueError, TypeError):
+                final_id = abs(hash(entry_id)) % (2**63)
+
+            payload = {
                 "query_text": cache_entry.query_text,
                 "response": cache_entry.response,
                 "timestamp": cache_entry.timestamp.isoformat(),
-            },
-        )
+                "page_content": cache_entry.query_text,  # Для совместимости
+            }
 
-        try:
-            ids = self.cache_store.add_documents([doc])
+            point = PointStruct(
+                id=final_id,
+                vector=query_embedding,
+                payload=payload,
+            )
+
+            self.client.upsert(
+                collection_name=self.COLLECTION_SEMANTIC_CACHE,
+                points=[point],
+            )
+
             logger.info(f"Added entry to '{self.COLLECTION_SEMANTIC_CACHE}'")
-            entry_id = ids[0] if ids else None
-            if entry_id:
-                cache_entry.entry_id = entry_id
+            cache_entry.entry_id = entry_id
             return entry_id
         except Exception as e:
             logger.error(f"Failed to add to cache: {e}")
@@ -169,22 +297,36 @@ class QdrantVectorStoreManager(VectorStoreManager):
         self, query: str, k: int = 1, score_threshold: Optional[float] = None
     ) -> Optional[CacheEntry]:
         try:
-            results = self.cache_store.similarity_search_with_score(query, k=k)
+            query_embedding = self.embeddings.embed_query(query)
 
-            if not results:
+            search_results: list[ScoredPoint] = self.client.search(
+                collection_name=self.COLLECTION_SEMANTIC_CACHE,
+                query_vector=query_embedding,
+                limit=k,
+                with_payload=True,
+                with_vectors=False,
+            )
+
+            if not search_results:
                 return None
 
-            doc, score = results[0]
+            result = search_results[0]
+            payload = result.payload
+            score = result.score
 
-            if score_threshold is not None and score < score_threshold:
-                logger.debug(f"Cache hit score {score} below threshold {score_threshold}")
+            similarity_score = score
+
+            if score_threshold is not None and similarity_score < score_threshold:
+                logger.debug(
+                    f"Cache hit score {similarity_score} below threshold {score_threshold}"
+                )
                 return None
 
             data = {
-                "query_text": doc.metadata.get("query_text", ""),
-                "response": doc.metadata.get("response", ""),
-                "timestamp": doc.metadata.get("timestamp"),
-                "score": score,
+                "query_text": payload.get("query_text", ""),
+                "response": payload.get("response", ""),
+                "timestamp": payload.get("timestamp"),
+                "score": similarity_score,
             }
             return CacheEntry.from_dict(data)
         except Exception as e:
@@ -195,14 +337,7 @@ class QdrantVectorStoreManager(VectorStoreManager):
         try:
             self.client.delete_collection(self.COLLECTION_SEMANTIC_CACHE)
             logger.info(f"Deleted collection '{self.COLLECTION_SEMANTIC_CACHE}'")
-            # Пересоздаём коллекцию
             self._ensure_collections()
-            # Переинициализируем store
-            self.cache_store = QdrantVectorStore(
-                client=self.client,
-                collection_name=self.COLLECTION_SEMANTIC_CACHE,
-                embedding=self.embeddings,
-            )
         except Exception as e:
             logger.error(f"Failed to clear cache: {e}")
             raise
