@@ -1,19 +1,24 @@
 import os
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional
 
-# Добавляем родительскую директорию в PYTHONPATH для импорта модуля app
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
+import json
 import logging
 
 from app.embeddings import OpenAICompatibleEmbeddings
 from app.vectore_store.qdrant import QdrantVectorStoreManager
+from generate_chunks import build_final_chunks, generate_chunks
 from langchain_core.documents import Document
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from pypdf import PdfReader
+from parse_json import parse_document
+
+logging.basicConfig(
+    level=logging.INFO,  # или logging.DEBUG для более детального вывода
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -27,126 +32,6 @@ def get_embeddings():
     )
 
 
-def load_pdf(pdf_path: str) -> List[Document]:
-    try:
-        reader = PdfReader(pdf_path)
-        documents = []
-        pdf_name = Path(pdf_path).name
-
-        for page_num, page in enumerate(reader.pages, start=1):
-            text = page.extract_text()
-            if text.strip():  # Игнорируем пустые страницы
-                doc = Document(
-                    page_content=text,
-                    metadata={
-                        "source": pdf_name,
-                        "page": page_num,
-                        "file_path": str(pdf_path),
-                    },
-                )
-                documents.append(doc)
-                logger.info(f"Loaded page {page_num} from {pdf_name}")
-
-        logger.info(f"Successfully loaded {len(documents)} pages from {pdf_path}")
-        return documents
-    except Exception as e:
-        logger.error(f"Failed to load PDF {pdf_path}: {e}")
-        raise
-
-
-def split_documents(
-    documents: List[Document],
-    chunk_size: int = 1000,
-    chunk_overlap: int = 200,
-) -> List[Document]:
-    text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=chunk_size,
-        chunk_overlap=chunk_overlap,
-        length_function=len,
-        separators=["\n\n", "\n", ". ", " ", ""],
-    )
-
-    chunks = text_splitter.split_documents(documents)
-    logger.info(f"Split {len(documents)} documents into {len(chunks)} chunks")
-    return chunks
-
-
-def process_pdf(
-    pdf_path: str,
-    vector_store: QdrantVectorStoreManager,
-    chunk_size: int = 1000,
-    chunk_overlap: int = 200,
-    tags: Optional[List[str]] = None,
-    additional_metadata: Optional[dict] = None,
-) -> List[str]:
-    logger.info(f"Processing PDF: {pdf_path}")
-
-    documents = load_pdf(pdf_path)
-
-    if not documents:
-        logger.warning(f"No content extracted from {pdf_path}")
-        return []
-
-    chunks = split_documents(documents, chunk_size=chunk_size, chunk_overlap=chunk_overlap)
-
-    pdf_name = Path(pdf_path).name
-    enriched_chunks = []
-    for chunk in chunks:
-        chunk_metadata = chunk.metadata.copy()
-        if additional_metadata:
-            chunk_metadata.update(additional_metadata)
-
-        enriched_chunk = Document(
-            page_content=chunk.page_content,
-            metadata=chunk_metadata,
-        )
-        enriched_chunks.append(enriched_chunk)
-
-    ids = vector_store.add_documents(
-        documents=enriched_chunks,
-        source=pdf_name,
-        tags=tags,
-        metadata=additional_metadata,
-    )
-
-    logger.info(f"Successfully processed {pdf_path}: added {len(ids)} chunks to vector store")
-    return ids
-
-
-def process_pdf_directory(
-    directory_path: str,
-    vector_store: QdrantVectorStoreManager,
-    chunk_size: int = 1000,
-    chunk_overlap: int = 200,
-    tags: Optional[List[str]] = None,
-    additional_metadata: Optional[dict] = None,
-) -> Dict[str, List[str]]:
-    directory = Path(directory_path)
-    pdf_files = list(directory.glob("*.pdf"))
-
-    if not pdf_files:
-        logger.warning(f"No PDF files found in {directory_path}")
-        return {}
-
-    results = {}
-    for pdf_file in pdf_files:
-        try:
-            ids = process_pdf(
-                pdf_path=str(pdf_file),
-                vector_store=vector_store,
-                chunk_size=chunk_size,
-                chunk_overlap=chunk_overlap,
-                tags=tags,
-                additional_metadata=additional_metadata,
-            )
-            results[pdf_file.name] = ids
-        except Exception as e:
-            logger.error(f"Failed to process {pdf_file}: {e}")
-            results[pdf_file.name] = []
-
-    return results
-
-
 # Пример использования
 if __name__ == "__main__":
     embeddings = get_embeddings()
@@ -155,30 +40,84 @@ if __name__ == "__main__":
         embeddings=embeddings,
         vector_size=1024,
     )
+    # content = json.load(open("NOTES/articles_with_content.json"))
 
-    # Пример обработки одного PDF файла
-    # process_pdf(
-    #     pdf_path="/Users/nucyc/Workspaces/Sales-Assistant/NOTES/Оферта товарная.pdf",
-    #     vector_store=vector_store,
-    #     chunk_size=1000,
-    #     chunk_overlap=200,
-    #     tags=["sales", "manual"],
-    #     additional_metadata={"language": "ru", "version": "1.0"},
-    # )
-    # print(vector_store.documents_store.list_documents())
-    query = "При взаимодействии между Продавцом и Покупателем в Чате Продавец обязуется соблюдать следующие условия"
-    # print(vector_store.search_documents(query))
-    for doc in vector_store.search_documents_with_score(query):
-        print("-" * 100)
-        print(doc[0].page_content)
-        print(doc[1])
-        print("-" * 100)
+    # for article in content:
+    #     article["contentValue"] = json.loads(article["contentValue"])
+    #     # print(article["contentValue"]["reachEditorState"]["root"].keys())
+    #     blocks = parse_document(article)
+    #     chunks = generate_chunks(blocks)
+    #     chunks_final = build_final_chunks(chunks, 1512)
 
-    # Пример обработки всех PDF в директории
-    # process_pdf_directory(
-    #     directory_path="path/to/pdfs",
-    #     vector_store=vector_store,
-    #     chunk_size=1000,
-    #     chunk_overlap=200,
-    #     tags=["sales", "manual"],
+    #     # Преобразуем новую структуру чанков в Document объекты
+    #     documents = []
+    #     for chunk in chunks_final[::-1]:
+    #         doc_metadata = {
+    #             "id": chunk["id"],
+    #             "section_title": chunk["section_title"],
+    #             "chunk_index": chunk["chunk_index"],
+    #             "source": chunk["source"],
+    #             "source_url": chunk["source_url"],
+    #             "tags": chunk["tags"],
+    #             "links": json.dumps(chunk["links"], ensure_ascii=False),  # Сериализуем для Qdrant
+    #             **chunk["metadata"],  # language, updatedAt, createdAt
+    #         }
+    #         doc = Document(page_content=chunk["text"], metadata=doc_metadata)
+    #         documents.append(doc)
+
+    #     if documents:
+    #         vector_store.add_documents(documents)
+    #         logger.info(
+    #             f"Added {len(documents)} documents from article '{article.get('slug', 'unknown')}'"
+    #         )
+
+    # result = vector_store.client.scroll(
+    #     collection_name="documents",
+    #     limit=5,
+    #     with_payload=True,
+    #     with_vectors=False,  # Не показывать векторы (они большие)
     # )
+    # print(vector_store.client.count(collection_name="documents"))
+
+    dataset = json.load(open("NOTES/dataset.json"))
+    retriever_answers = []
+    for item in dataset:
+        query = item["query"]
+        documents = vector_store.search_documents(
+            query, k=14, return_scores=True, filter={"source": item["source_tag"]}
+        )
+        relevant_story = {
+            "query": item["query"],
+            "source_tag": item["source_tag"],
+            "relevant_chunks": [],
+        }
+        for doc in documents:
+            relevant_story["relevant_chunks"].append(
+                {
+                    "page_content": doc[0].page_content,
+                    "metadata": doc[0].metadata,
+                    "score": doc[1],
+                }
+            )
+        retriever_answers.append(relevant_story)
+
+    json.dump(retriever_answers, open("NOTES/retriever_answers.json", "w"), ensure_ascii=False)
+    # query = "Где посмотреть отмененные заказы?"
+    # documents = vector_store.search_documents(
+    #     query, k=14, return_scores=True, filter={"source": "order-cancelling"}
+    # )
+    # for doc in documents:
+    #     print("-" * 100)
+    #     print(doc[0].page_content)
+    #     print(doc[1])
+    #     # print(doc[0].metadata)
+    #     print("-" * 100)
+    # print(vector_store.client.delete_collection(collection_name="documents"))
+    # print(documents)
+    # print(vector_store.client.count(collection_name="documents"))
+    # print(documents)
+    # for doc in vector_store.search_documents_with_score(query):
+    #     print("-" * 100)
+    #     print(doc[0].page_content)
+    #     print(doc[1])
+    #     print("-" * 100)
