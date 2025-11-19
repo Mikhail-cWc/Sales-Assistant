@@ -38,17 +38,35 @@ class VectorStoreManager(ABC):
         """
         Добавляет документы в коллекцию documents.
 
-        :param documents: Список LangChain Document объектов
-        :param source: Источник чанка (имя страницы или документа)
-        :param tags: Теги чанка
-        :param metadata: Дополнительные метаданные (language, last_updated, version)
-        :returns: Список ID добавленных документов
+        Документы должны содержать в метаданных следующую структуру чанка:
+        - id: Уникальный идентификатор чанка (str)
+        - text: Текст чанка (хранится в page_content)
+        - section_title: Заголовок секции (str)
+        - chunk_index: Индекс чанка (int)
+        - source: Источник документа (str)
+        - source_url: URL источника (str)
+        - tags: Список тегов (list[str])
+        - links: Список ссылок в формате JSON строки (str)
+        - metadata: Дополнительные метаданные (dict), включая:
+          - language: Язык документа (str)
+          - updatedAt: Дата обновления (str, ISO format)
+          - createdAt: Дата создания (str, ISO format)
+
+        :param documents: Список LangChain Document объектов с полной структурой чанка в метаданных
+        :param source: Источник чанка (переопределяет source из метаданных документа, если указан)
+        :param tags: Теги чанка (объединяются с тегами из метаданных документа, если указаны)
+        :param metadata: Дополнительные метаданные (объединяются с метаданными документа)
+        :returns: Список ID добавленных документов (используются ID из метаданных, если доступны)
         """
         pass
 
     @abstractmethod
     def search_documents(
-        self, query: str, k: int = 5, filter: Optional[dict[str, Any]] = None
+        self,
+        query: str,
+        k: int = 5,
+        filter: Optional[dict[str, Any]] = None,
+        return_scores: bool = False,
     ) -> list[Document]:
         """
         Поиск похожих документов в коллекции documents.
@@ -56,21 +74,8 @@ class VectorStoreManager(ABC):
         :param query: Поисковый запрос
         :param k: Количество результатов
         :param filter: Фильтр по метаданным (например, {"source": "manual.pdf"})
+        :param return_scores: Возвращать оценки схожести
         :returns: Список найденных документов
-        """
-        pass
-
-    @abstractmethod
-    def search_documents_with_score(
-        self, query: str, k: int = 5, filter: Optional[dict[str, Any]] = None
-    ) -> list[tuple[Document, float]]:
-        """
-        Поиск документов с оценкой схожести.
-
-        :param query: Поисковый запрос
-        :param k: Количество результатов
-        :param filter: Фильтр по метаданным (например, {"source": "manual.pdf"})
-        :returns: Список кортежей (Document, score)
         """
         pass
 
