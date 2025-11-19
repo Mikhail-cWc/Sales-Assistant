@@ -4,7 +4,7 @@ from typing import List
 from langchain_core.embeddings import Embeddings
 
 
-class BaseEmbeddings(ABC, Embeddings):
+class BaseEmbeddings(Embeddings):
     """
     Абстрактный базовый класс для всех моделей эмбеддингов.
     Наследуется от LangChain Embeddings для совместимости.
