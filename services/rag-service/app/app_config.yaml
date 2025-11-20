@@ -1,0 +1,26 @@
+llm:
+  api_key: "{{ env('LLM_API_KEY', '') }}"
+  model: "{{ env('LLM_MODEL', 'google/gemini-2.5-flash-lite') }}"
+  base_url: "{{ env('LLM_BASE_URL', 'https://openrouter.ai/api/v1') }}"
+  timeout: "{{ env('LLM_TIMEOUT', '60') }}"
+  max_retries: "{{ env('LLM_MAX_RETRIES', '3') }}"
+
+embeddings:
+  api_key: "{{ env('EMBEDDINGS_API_KEY', '') }}"
+  model: "{{ env('EMBEDDINGS_MODEL', 'text-embedding-3-small') }}"
+  base_url: "{{ env('EMBEDDINGS_BASE_URL', 'http://127.0.0.1:1234') }}"
+  timeout: "{{ env('EMBEDDINGS_TIMEOUT', '60') }}"
+  max_retries: "{{ env('EMBEDDINGS_MAX_RETRIES', '3') }}"
+  vector_size: "{{ env('EMBEDDINGS_VECTOR_SIZE', '1536') }}"
+
+qdrant:
+  url: "{{ env('QDRANT_URL', 'http://localhost:6333') }}"
+
+rag:
+  default_top_k: "{{ env('RAG_DEFAULT_TOP_K', '5') }}"
+  cache_enabled: "{{ env('RAG_CACHE_ENABLED', 'false') }}"
+  cache_threshold: "{{ env('RAG_CACHE_THRESHOLD', '0.85') }}"
+
+grpc:
+  port: "{{ env('GRPC_PORT', '50051') }}"
+  max_workers: "{{ env('GRPC_MAX_WORKERS', '10') }}"
