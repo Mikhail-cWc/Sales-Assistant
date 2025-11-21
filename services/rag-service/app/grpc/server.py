@@ -46,6 +46,7 @@ def create_grpc_server(config: Config) -> grpc.Server:
         timeout=config.embeddings.timeout,
         max_retries=config.embeddings.max_retries,
         vector_size=config.embeddings.vector_size,
+        tracer=tracer,
     )
 
     vector_store = QdrantVectorStoreManager(
