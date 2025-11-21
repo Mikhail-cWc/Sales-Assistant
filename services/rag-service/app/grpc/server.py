@@ -9,6 +9,8 @@ from ..config import Config
 from ..embeddings.openai_compatible import OpenAICompatibleEmbeddings
 from ..llm.openrouter_llm import OpenRouterLLM
 from ..rag.pipeline import RAGPipeline
+from ..tracing.grpc_interceptor import TracingInterceptor
+from ..tracing.tracer import Tracer
 from ..vectore_store.qdrant import QdrantVectorStoreManager
 from .rag_service import RAGServiceServicer
 
@@ -23,6 +25,19 @@ def create_grpc_server(config: Config) -> grpc.Server:
     :returns: Настроенный gRPC сервер
     """
     logger.info("Initializing dependencies...")
+
+    tracer = None
+    if config.langfuse.enabled:
+        tracer = Tracer(
+            secret_key=config.langfuse.secret_key,
+            public_key=config.langfuse.public_key,
+            host=config.langfuse.host,
+            enabled=config.langfuse.enabled,
+            service_name="rag-service",
+        )
+        logger.info("Tracer initialized for RAG pipeline")
+    else:
+        logger.info("Tracing is disabled, skipping tracer setup")
 
     embeddings = OpenAICompatibleEmbeddings(
         api_key=config.embeddings.api_key,
@@ -45,6 +60,7 @@ def create_grpc_server(config: Config) -> grpc.Server:
         base_url=config.llm.base_url,
         timeout=config.llm.timeout,
         max_retries=config.llm.max_retries,
+        tracer=tracer,
     )
 
     rag_pipeline = RAGPipeline(
@@ -53,9 +69,19 @@ def create_grpc_server(config: Config) -> grpc.Server:
         default_top_k=config.rag.default_top_k,
         cache_enabled=config.rag.cache_enabled,
         cache_threshold=config.rag.cache_threshold,
+        tracer=tracer,
     )
 
-    server = grpc.server(futures.ThreadPoolExecutor(max_workers=config.grpc.max_workers))
+    if tracer:
+        tracing_interceptor = TracingInterceptor(tracer)
+        server = grpc.server(
+            futures.ThreadPoolExecutor(max_workers=config.grpc.max_workers),
+            interceptors=[tracing_interceptor],
+        )
+        logger.info("Tracing interceptor added to gRPC server")
+    else:
+        server = grpc.server(futures.ThreadPoolExecutor(max_workers=config.grpc.max_workers))
+        logger.info("Tracing is disabled, skipping interceptor setup")
 
     rag_service = RAGServiceServicer(rag_pipeline)
     rag_service_pb2_grpc.add_RAGServiceServicer_to_server(rag_service, server)

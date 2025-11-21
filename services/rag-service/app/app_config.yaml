@@ -24,3 +24,9 @@ rag:
 grpc:
   port: "{{ env('GRPC_PORT', '50051') }}"
   max_workers: "{{ env('GRPC_MAX_WORKERS', '10') }}"
+
+langfuse:
+  secret_key: "{{ env('LANGFUSE_SECRET_KEY', '') }}"
+  public_key: "{{ env('LANGFUSE_PUBLIC_KEY', '') }}"
+  host: "{{ env('LANGFUSE_BASE_URL', 'http://localhost:3000') }}"
+  enabled: "{{ env('LANGFUSE_ENABLED', 'true') }}"
