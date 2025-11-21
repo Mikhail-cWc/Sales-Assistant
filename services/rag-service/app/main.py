@@ -13,7 +13,7 @@ if str(project_root) not in sys.path:
 
 from .config import Config
 from .grpc.server import start_grpc_server
-from .logging.logger import setup_logging
+from .logger import setup_logging
 
 
 def main():

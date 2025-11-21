@@ -263,12 +263,22 @@ class Trace:
             # Сохраняем текущий span как родительский
             parent_span = _current_span.get()
 
-            span = self._trace.start_observation(
-                as_type=as_type,
-                name=name,
-                metadata=metadata,
-                **kwargs,
-            )
+            # Если есть родительский span, создаем observation как дочерний для него
+            # Иначе создаем как дочерний для trace
+            if parent_span and parent_span._span:
+                span = parent_span._span.start_observation(
+                    as_type=as_type,
+                    name=name,
+                    metadata=metadata,
+                    **kwargs,
+                )
+            else:
+                span = self._trace.start_observation(
+                    as_type=as_type,
+                    name=name,
+                    metadata=metadata,
+                    **kwargs,
+                )
             span_obj = Span(
                 name=name,
                 span=span,
