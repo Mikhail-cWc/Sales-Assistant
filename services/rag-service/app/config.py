@@ -55,6 +55,16 @@ class GRPCConfig:
 
 
 @dataclass
+class LangfuseConfig:
+    """Конфигурация для Langfuse трассировки."""
+
+    secret_key: str
+    public_key: str | None
+    host: str
+    enabled: bool
+
+
+@dataclass
 class Config:
     """Общая конфигурация сервиса."""
 
@@ -63,6 +73,7 @@ class Config:
     qdrant: QdrantConfig
     rag: RAGConfig
     grpc: GRPCConfig
+    langfuse: LangfuseConfig
 
     @classmethod
     def _load_yaml_config(cls) -> dict[str, Any]:
@@ -142,6 +153,7 @@ class Config:
         qdrant_config = yaml_config["qdrant"]
         rag_config = yaml_config["rag"]
         grpc_config = yaml_config["grpc"]
+        langfuse_config = yaml_config["langfuse"]
 
         return cls(
             llm=LLMConfig(
@@ -170,5 +182,11 @@ class Config:
             grpc=GRPCConfig(
                 port=cls._resolve_value(grpc_config["port"], int),
                 max_workers=cls._resolve_value(grpc_config["max_workers"], int),
+            ),
+            langfuse=LangfuseConfig(
+                secret_key=cls._resolve_value(langfuse_config["secret_key"], str),
+                public_key=cls._resolve_value(langfuse_config["public_key"], str) or None,
+                host=cls._resolve_value(langfuse_config["host"], str),
+                enabled=cls._resolve_value(langfuse_config["enabled"], bool),
             ),
         )

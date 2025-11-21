@@ -7,6 +7,8 @@ from requests.exceptions import RequestException, Timeout
 
 from ..models.llm import GenerationConfig, LLMResponse
 from ..models.message import Message
+from ..tracing.dummy_tracer import DummyTrace
+from ..tracing.tracer import Tracer
 from .base import BaseLLM
 
 logger = logging.getLogger(__name__)
@@ -27,6 +29,7 @@ class OpenRouterLLM(BaseLLM):
         base_url: str = "https://openrouter.ai/api/v1",
         timeout: int = 60,
         max_retries: int = 3,
+        tracer: Optional[Tracer] = None,
     ):
         """
         Инициализация OpenRouter LLM.
@@ -37,6 +40,7 @@ class OpenRouterLLM(BaseLLM):
         :param base_url: Базовый URL API (по умолчанию OpenRouter)
         :param timeout: Таймаут запросов в секундах
         :param max_retries: Максимальное количество повторных попыток при ошибках
+        :param tracer: Tracer для трассировки (опционально)
         """
         if not api_key:
             raise ValueError("API key cannot be empty")
@@ -51,6 +55,7 @@ class OpenRouterLLM(BaseLLM):
         self.proxies = proxies or {}
         self.timeout = timeout
         self.max_retries = max_retries
+        self.tracer = tracer
 
         logger.info(f"Initialized OpenRouterLLM with model={model}, base_url={self.base_url}")
 
@@ -124,7 +129,6 @@ class OpenRouterLLM(BaseLLM):
         :returns: Response объект
         :raises RequestException: При ошибках запроса
         """
-        last_exception = None
 
         for attempt in range(1, self.max_retries + 1):
             try:
@@ -146,7 +150,6 @@ class OpenRouterLLM(BaseLLM):
 
                 if response.encoding is None or response.encoding.lower() != "utf-8":
                     response.encoding = "utf-8"
-
                 return response
 
             except Timeout as e:
@@ -180,6 +183,8 @@ class OpenRouterLLM(BaseLLM):
 
         request_kwargs = self._merge_config_kwargs(config, **kwargs)
 
+        trace = self.tracer.get_current_trace() if self.tracer else DummyTrace("no-tracer")
+
         payload = {
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}],
@@ -188,24 +193,48 @@ class OpenRouterLLM(BaseLLM):
 
         logger.debug(f"Generating response for prompt (length={len(prompt)})")
 
-        try:
-            response = self._make_request(payload, stream=False)
-            data = response.json()
-            result = self._parse_response(data)
+        with trace.start_span(
+            name="llm.generate",
+            as_type="generation",
+            input=prompt,
+            model=self.model,
+            model_parameters=request_kwargs,
+            metadata={
+                "prompt_length": len(prompt),
+            },
+        ) as span:
+            try:
+                response = self._make_request(payload, stream=False)
+                data = response.json()
+                result = self._parse_response(data)
 
-            logger.info(
-                f"Generated response: tokens={result.total_tokens}, "
-                f"finish_reason={result.finish_reason}"
-            )
+                span.set_attributes(
+                    {
+                        "output": result.content,
+                        "response_length": len(result.content),
+                        "finish_reason": result.finish_reason,
+                    }
+                )
 
-            return result
+                if result.usage:
+                    span.set_attribute("usage_details", result.usage)
 
-        except RequestException as e:
-            logger.error(f"Failed to generate response: {e}")
-            raise
-        except ValueError as e:
-            logger.error(f"Invalid response format: {e}")
-            raise
+                logger.info(
+                    f"Generated response: model={result.model}, "
+                    f"tokens={result.total_tokens}, "
+                    f"finish_reason={result.finish_reason}"
+                )
+
+                return result
+
+            except RequestException as e:
+                span.set_attribute("error_type", type(e).__name__)
+                logger.error(f"Failed to generate response: {e}")
+                raise
+            except ValueError as e:
+                span.set_attribute("error_type", type(e).__name__)
+                logger.error(f"Invalid response format: {e}")
+                raise
 
     def generate_stream(
         self, prompt: str, config: Optional[GenerationConfig] = None, **kwargs
@@ -216,6 +245,8 @@ class OpenRouterLLM(BaseLLM):
         request_kwargs = self._merge_config_kwargs(config, **kwargs)
         request_kwargs["stream"] = True
 
+        trace = self.tracer.get_current_trace() if self.tracer else DummyTrace("no-tracer")
+
         payload = {
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}],
@@ -224,51 +255,83 @@ class OpenRouterLLM(BaseLLM):
 
         logger.debug(f"Starting stream generation for prompt (length={len(prompt)})")
 
-        try:
-            response = self._make_request(payload, stream=True)
+        full_content = []
+        chunk_count = 0
+        usage_info = None
 
-            chunk_count = 0
-            for line in response.iter_lines(decode_unicode=True):
-                if not line:
-                    continue
+        with trace.start_span(
+            name="llm.generate_stream",
+            as_type="generation",
+            input=prompt,
+            model=self.model,
+            model_parameters=request_kwargs,
+            metadata={
+                "prompt_length": len(prompt),
+                "streaming": True,
+            },
+        ) as span:
+            try:
+                response = self._make_request(payload, stream=True)
 
-                if not line.startswith("data: "):
-                    continue
-
-                data_str = line[len("data: ") :].strip()
-
-                if data_str == "[DONE]":
-                    logger.debug(f"Stream completed: {chunk_count} chunks")
-                    break
-
-                try:
-                    chunk_data = json.loads(data_str)
-                    choices = chunk_data.get("choices", [])
-                    if not choices:
+                for line in response.iter_lines(decode_unicode=True):
+                    if not line:
                         continue
 
-                    delta = choices[0].get("delta", {})
-                    content = delta.get("content")
+                    if not line.startswith("data: "):
+                        continue
 
-                    if content:
-                        if isinstance(content, bytes):
-                            content = content.decode("utf-8")
-                        elif not isinstance(content, str):
-                            content = str(content)
+                    data_str = line[len("data: ") :].strip()
 
-                        chunk_count += 1
-                        yield content
+                    if data_str == "[DONE]":
+                        logger.debug(f"Stream completed: {chunk_count} chunks")
+                        break
 
-                except json.JSONDecodeError as e:
-                    logger.warning(f"Failed to parse stream chunk: {e}, data: {data_str[:100]}")
-                    continue
-                except (KeyError, IndexError) as e:
-                    logger.warning(f"Unexpected stream chunk structure: {e}")
-                    continue
+                    try:
+                        chunk_data = json.loads(data_str)
 
-        except RequestException as e:
-            logger.error(f"Failed to stream response: {e}")
-            raise
+                        if "usage" in chunk_data:
+                            usage_info = chunk_data["usage"]
+
+                        choices = chunk_data.get("choices", [])
+                        if not choices:
+                            continue
+
+                        delta = choices[0].get("delta", {})
+                        content = delta.get("content")
+
+                        if content:
+                            if isinstance(content, bytes):
+                                content = content.decode("utf-8")
+                            elif not isinstance(content, str):
+                                content = str(content)
+
+                            full_content.append(content)
+                            chunk_count += 1
+                            yield content
+
+                    except json.JSONDecodeError as e:
+                        logger.warning(f"Failed to parse stream chunk: {e}, data: {data_str[:100]}")
+                        continue
+                    except (KeyError, IndexError) as e:
+                        logger.warning(f"Unexpected stream chunk structure: {e}")
+                        continue
+
+                complete_content = "".join(full_content)
+                span.set_attributes(
+                    {
+                        "output": complete_content,
+                        "response_length": len(complete_content),
+                        "chunk_count": chunk_count,
+                    }
+                )
+
+                if usage_info:
+                    span.set_attribute("usage_details", usage_info)
+
+            except RequestException as e:
+                span.set_attribute("error_type", type(e).__name__)
+                logger.error(f"Failed to stream response: {e}")
+                raise
 
     def chat(
         self,
@@ -279,10 +342,12 @@ class OpenRouterLLM(BaseLLM):
         if not messages:
             raise ValueError("Messages list cannot be empty")
 
-        # Преобразуем Message в словари для API
-        messages_dict = [msg.to_dict() for msg in messages]
+        trace = self.tracer.get_current_trace() if self.tracer else DummyTrace("no-tracer")
 
         request_kwargs = self._merge_config_kwargs(config, **kwargs)
+
+        # Преобразуем Message в словари для API
+        messages_dict = [msg.to_dict() for msg in messages]
 
         payload = {
             "model": self.model,
@@ -295,24 +360,49 @@ class OpenRouterLLM(BaseLLM):
             f"last_role={messages[-1].role.value if messages else 'unknown'}"
         )
 
-        try:
-            response = self._make_request(payload, stream=False)
-            data = response.json()
-            result = self._parse_response(data)
+        last_message = messages[-1].content if messages else ""
+        with trace.start_span(
+            name="llm.chat",
+            as_type="generation",
+            input=last_message,
+            model=self.model,
+            model_parameters=request_kwargs,
+            metadata={
+                "messages_count": len(messages),
+                "history": [msg.to_dict() for msg in messages],
+            },
+        ) as span:
+            try:
+                response = self._make_request(payload, stream=False)
+                data = response.json()
+                result = self._parse_response(data)
 
-            logger.info(
-                f"Chat response: tokens={result.total_tokens}, "
-                f"finish_reason={result.finish_reason}"
-            )
+                span.set_attributes(
+                    {
+                        "output": result.content,
+                        "response_length": len(result.content),
+                        "finish_reason": result.finish_reason,
+                    }
+                )
 
-            return result
+                if result.usage:
+                    span.set_attribute("usage_details", result.usage)
 
-        except RequestException as e:
-            logger.error(f"Failed to get chat response: {e}")
-            raise
-        except ValueError as e:
-            logger.error(f"Invalid response format: {e}")
-            raise
+                logger.info(
+                    f"Chat response: tokens={result.total_tokens}, "
+                    f"finish_reason={result.finish_reason}"
+                )
+
+                return result
+
+            except RequestException as e:
+                span.set_attribute("error_type", type(e).__name__)
+                logger.error(f"Failed to get chat response: {e}")
+                raise
+            except ValueError as e:
+                span.set_attribute("error_type", type(e).__name__)
+                logger.error(f"Invalid response format: {e}")
+                raise
 
     def chat_stream(
         self,
@@ -323,10 +413,12 @@ class OpenRouterLLM(BaseLLM):
         if not messages:
             raise ValueError("Messages list cannot be empty")
 
-        messages_dict = [msg.to_dict() for msg in messages]
+        trace = self.tracer.get_current_trace() if self.tracer else DummyTrace("no-tracer")
 
         request_kwargs = self._merge_config_kwargs(config, **kwargs)
         request_kwargs["stream"] = True
+
+        messages_dict = [msg.to_dict() for msg in messages]
 
         payload = {
             "model": self.model,
@@ -339,51 +431,85 @@ class OpenRouterLLM(BaseLLM):
             f"last_role={messages[-1].role.value if messages else 'unknown'}"
         )
 
-        try:
-            response = self._make_request(payload, stream=True)
+        full_content = []
+        chunk_count = 0
+        usage_info = None
 
-            chunk_count = 0
-            for line in response.iter_lines(decode_unicode=True):
-                if not line:
-                    continue
+        last_message = messages[-1].content if messages else ""
+        with trace.start_span(
+            name="llm.chat_stream",
+            as_type="generation",
+            input=last_message,
+            model=self.model,
+            model_parameters=request_kwargs,
+            metadata={
+                "messages_count": len(messages),
+                "history": [msg.to_dict() for msg in messages],
+                "streaming": True,
+            },
+        ) as span:
+            try:
+                response = self._make_request(payload, stream=True)
 
-                if not line.startswith("data: "):
-                    continue
-
-                data_str = line[len("data: ") :].strip()
-
-                if data_str == "[DONE]":
-                    logger.debug(f"Chat stream completed: {chunk_count} chunks")
-                    break
-
-                try:
-                    chunk_data = json.loads(data_str)
-                    choices = chunk_data.get("choices", [])
-                    if not choices:
+                for line in response.iter_lines(decode_unicode=True):
+                    if not line:
                         continue
 
-                    delta = choices[0].get("delta", {})
-                    content = delta.get("content")
+                    if not line.startswith("data: "):
+                        continue
 
-                    if content:
-                        if isinstance(content, bytes):
-                            content = content.decode("utf-8")
-                        elif not isinstance(content, str):
-                            content = str(content)
+                    data_str = line[len("data: ") :].strip()
 
-                        chunk_count += 1
-                        yield content
+                    if data_str == "[DONE]":
+                        logger.debug(f"Chat stream completed: {chunk_count} chunks")
+                        break
 
-                except json.JSONDecodeError as e:
-                    logger.warning(f"Failed to parse stream chunk: {e}, data: {data_str[:100]}")
-                    continue
-                except (KeyError, IndexError) as e:
-                    logger.warning(f"Unexpected stream chunk structure: {e}")
-                    continue
+                    try:
+                        chunk_data = json.loads(data_str)
 
-        except RequestException as e:
-            logger.error(f"Failed to stream chat response: {e}")
-            raise
+                        if "usage" in chunk_data:
+                            usage_info = chunk_data["usage"]
+
+                        choices = chunk_data.get("choices", [])
+                        if not choices:
+                            continue
+
+                        delta = choices[0].get("delta", {})
+                        content = delta.get("content")
+
+                        if content:
+                            if isinstance(content, bytes):
+                                content = content.decode("utf-8")
+                            elif not isinstance(content, str):
+                                content = str(content)
+
+                            full_content.append(content)
+                            chunk_count += 1
+                            yield content
+
+                    except json.JSONDecodeError as e:
+                        logger.warning(f"Failed to parse stream chunk: {e}, data: {data_str[:100]}")
+                        continue
+                    except (KeyError, IndexError) as e:
+                        logger.warning(f"Unexpected stream chunk structure: {e}")
+                        continue
+
+                complete_content = "".join(full_content)
+                span.set_attributes(
+                    {
+                        "output": complete_content,
+                        "response_length": len(complete_content),
+                        "chunk_count": chunk_count,
+                    }
+                )
+
+                if usage_info:
+                    span.set_attribute("usage_details", usage_info)
+
+            except RequestException as e:
+                span.set_attribute("error_type", type(e).__name__)
+                logger.error(f"Failed to stream chat response: {e}")
+                raise
 
     def get_model_name(self) -> str:
         return self.model
