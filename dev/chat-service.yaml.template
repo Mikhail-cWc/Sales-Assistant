@@ -1,0 +1,20 @@
+# Chat Service Configuration
+
+# Server configuration
+server:
+  host: "{server_host}"
+  port: {server_port}
+
+# Database configuration
+database:
+  host: "{database_host}"
+  port: {database_port}
+  user: "{database_user}"
+  password: "{database_password}"
+  name: "{database_name}"
+  ssl_mode: "{database_ssl_mode}"
+  migrations_path: "{database_migrations_path}"
+
+# RAG service configuration
+rag:
+  address: "{rag_address}"

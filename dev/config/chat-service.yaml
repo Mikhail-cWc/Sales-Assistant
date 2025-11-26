@@ -1,0 +1,20 @@
+# Chat Service Configuration
+
+# Server configuration
+server:
+  host: "localhost"
+  port: 50051
+
+# Database configuration
+database:
+  host: "localhost"
+  port: 5432
+  user: "pguser"
+  password: "pgpassword"
+  name: "postgres"
+  ssl_mode: "disable"
+  migrations_path: "../../../database/migrations"
+
+# RAG service configuration
+rag:
+  address: "localhost:50052"
