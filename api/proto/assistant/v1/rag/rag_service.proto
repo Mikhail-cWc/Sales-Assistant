@@ -5,7 +5,7 @@ package assistant.v1.rag;
 import "assistant/v1/rag/rag.proto";
 import "assistant/v1/message/message.proto";
 
-option go_package = "github.com/Mikhail-cWc/Sales-Assistant/api/gen/go/assistant/v1/rag;rag";
+option go_package = "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/rag;rag";
 
 service RAGService {
   // Generate answer
