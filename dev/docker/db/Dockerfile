@@ -1,0 +1,1 @@
+FROM dockerhub.timeweb.cloud/library/postgres:15
