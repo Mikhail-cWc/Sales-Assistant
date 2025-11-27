@@ -16,7 +16,7 @@ from assistant.v1.rag import rag_pb2 as assistant_dot_v1_dot_rag_dot_rag__pb2
 from assistant.v1.message import message_pb2 as assistant_dot_v1_dot_message_dot_message__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\"assistant/v1/rag/rag_service.proto\x12\x10\x61ssistant.v1.rag\x1a\x1a\x61ssistant/v1/rag/rag.proto\x1a\"assistant/v1/message/message.proto\"e\n\x15GenerateAnswerRequest\x12\r\n\x05query\x18\x01 \x01(\t\x12.\n\x07\x63ontext\x18\x02 \x03(\x0b\x32\x1d.assistant.v1.message.Message\x12\r\n\x05top_k\x18\x03 \x01(\x03\"\x83\x01\n\x16GenerateAnswerResponse\x12\x0f\n\x05\x63hunk\x18\x01 \x01(\tH\x00\x12\x19\n\x0f\x63omplete_answer\x18\x02 \x01(\tH\x00\x12\x31\n\x08metadata\x18\x03 \x01(\x0b\x32\x1d.assistant.v1.rag.RAGMetadataH\x00\x42\n\n\x08response2s\n\nRAGService\x12\x65\n\x0eGenerateAnswer\x12\'.assistant.v1.rag.GenerateAnswerRequest\x1a(.assistant.v1.rag.GenerateAnswerResponse0\x01\x42\x44ZBgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/rag;ragb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\"assistant/v1/rag/rag_service.proto\x12\x10\x61ssistant.v1.rag\x1a\x1a\x61ssistant/v1/rag/rag.proto\x1a\"assistant/v1/message/message.proto\"\x8a\x01\n\x15GenerateAnswerRequest\x12\r\n\x05query\x18\x01 \x01(\t\x12.\n\x07\x63ontext\x18\x02 \x03(\x0b\x32\x1d.assistant.v1.message.Message\x12\r\n\x05top_k\x18\x03 \x01(\x03\x12\x0f\n\x07user_id\x18\x04 \x01(\t\x12\x12\n\nsession_id\x18\x05 \x01(\t\"\x83\x01\n\x16GenerateAnswerResponse\x12\x0f\n\x05\x63hunk\x18\x01 \x01(\tH\x00\x12\x19\n\x0f\x63omplete_answer\x18\x02 \x01(\tH\x00\x12\x31\n\x08metadata\x18\x03 \x01(\x0b\x32\x1d.assistant.v1.rag.RAGMetadataH\x00\x42\n\n\x08response2s\n\nRAGService\x12\x65\n\x0eGenerateAnswer\x12\'.assistant.v1.rag.GenerateAnswerRequest\x1a(.assistant.v1.rag.GenerateAnswerResponse0\x01\x42\x44ZBgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/rag;ragb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -24,10 +24,10 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'assistant.v1.rag.rag_servic
 if _descriptor._USE_C_DESCRIPTORS == False:
   _globals['DESCRIPTOR']._options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZBgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/rag;rag'
-  _globals['_GENERATEANSWERREQUEST']._serialized_start=120
-  _globals['_GENERATEANSWERREQUEST']._serialized_end=221
-  _globals['_GENERATEANSWERRESPONSE']._serialized_start=224
-  _globals['_GENERATEANSWERRESPONSE']._serialized_end=355
-  _globals['_RAGSERVICE']._serialized_start=357
-  _globals['_RAGSERVICE']._serialized_end=472
+  _globals['_GENERATEANSWERREQUEST']._serialized_start=121
+  _globals['_GENERATEANSWERREQUEST']._serialized_end=259
+  _globals['_GENERATEANSWERRESPONSE']._serialized_start=262
+  _globals['_GENERATEANSWERRESPONSE']._serialized_end=393
+  _globals['_RAGSERVICE']._serialized_start=395
+  _globals['_RAGSERVICE']._serialized_end=510
 # @@protoc_insertion_point(module_scope)

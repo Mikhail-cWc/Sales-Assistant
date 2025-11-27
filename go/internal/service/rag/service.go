@@ -4,22 +4,15 @@ import (
 	"github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/rag"
 )
 
-// Service implements the RAGService gRPC service
 type Service struct {
 	rag.UnimplementedRAGServiceServer
 }
 
-// NewService creates a new RAG service
 func NewService() *Service {
 	return &Service{}
 }
 
-// GenerateAnswer generates an answer based on the query and context
 func (s *Service) GenerateAnswer(req *rag.GenerateAnswerRequest, stream rag.RAGService_GenerateAnswerServer) error {
-	// For local testing, we'll simulate a simple response
-	// In a real implementation, this would use actual RAG techniques
-
-	// Send chunks of the response
 	responseChunks := []string{
 		"Thank you for your question about: ",
 		req.GetQuery(),
@@ -32,7 +25,6 @@ func (s *Service) GenerateAnswer(req *rag.GenerateAnswerRequest, stream rag.RAGS
 		"4. For more information, please consult the documentation.\n",
 	}
 
-	// Send chunks one by one
 	for _, chunk := range responseChunks {
 		if err := stream.Send(&rag.GenerateAnswerResponse{
 			Response: &rag.GenerateAnswerResponse_Chunk{
@@ -43,7 +35,6 @@ func (s *Service) GenerateAnswer(req *rag.GenerateAnswerRequest, stream rag.RAGS
 		}
 	}
 
-	// Send metadata
 	if err := stream.Send(&rag.GenerateAnswerResponse{
 		Response: &rag.GenerateAnswerResponse_Metadata{
 			Metadata: &rag.RAGMetadata{
@@ -57,7 +48,6 @@ func (s *Service) GenerateAnswer(req *rag.GenerateAnswerRequest, stream rag.RAGS
 		return err
 	}
 
-	// Send complete answer
 	completeAnswer := "Thank you for your question. This is a simulated RAG response for local testing purposes. In a production environment, this would use actual retrieval-augmented generation techniques to provide more accurate and contextually relevant answers."
 	if err := stream.Send(&rag.GenerateAnswerResponse{
 		Response: &rag.GenerateAnswerResponse_CompleteAnswer{

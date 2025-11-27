@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	"sales-assistant/internal/database"
+	"sales-assistant/internal/grpcutil"
 	"sales-assistant/internal/service/chat"
 
 	pb "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/chat"
@@ -31,9 +32,7 @@ type Config struct {
 		SSLMode        string `yaml:"ssl_mode"`
 		MigrationsPath string `yaml:"migrations_path"`
 	} `yaml:"database"`
-	RAG struct {
-		Address string `yaml:"address"`
-	} `yaml:"rag"`
+	RAG grpcutil.GRPCConfig `yaml:"rag"`
 }
 
 func loadConfig(path string) (*Config, error) {
@@ -51,7 +50,6 @@ func loadConfig(path string) (*Config, error) {
 }
 
 func main() {
-	// Initialize logger
 	logger, _ := zap.NewProduction()
 	defer logger.Sync()
 
@@ -62,7 +60,6 @@ func main() {
 		RunE:  run,
 	}
 
-	// Add config file flag
 	rootCmd.Flags().StringP("config", "c", "config/chat-service.yaml", "Path to config file")
 
 	if err := rootCmd.Execute(); err != nil {
@@ -71,26 +68,24 @@ func main() {
 }
 
 func run(cmd *cobra.Command, args []string) error {
-	// Initialize logger
 	logger, err := zap.NewProduction()
 	if err != nil {
 		return fmt.Errorf("create logger: %w", err)
 	}
 	defer logger.Sync()
 
-	// Get config file path from flag
+	sugaredLogger := logger.Sugar()
+
 	configPath, err := cmd.Flags().GetString("config")
 	if err != nil {
 		return fmt.Errorf("get config flag: %w", err)
 	}
 
-	// Load configuration
 	config, err := loadConfig(configPath)
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	// Setup database connection
 	dbConfig := &database.Config{
 		Host:           config.Database.Host,
 		Port:           config.Database.Port,
@@ -107,39 +102,34 @@ func run(cmd *cobra.Command, args []string) error {
 	}
 	defer db.Close()
 
-	// Create chat service
-	ragConfig := chat.RagConfig{
+	ragConfig := grpcutil.GRPCConfig{
 		Address: config.RAG.Address,
 	}
-	chatService := chat.NewService(db, ragConfig)
+	chatService := chat.NewService(db, ragConfig, sugaredLogger.Named("chat-service"))
 
-	// Create gRPC server
 	grpcServer := grpc.NewServer()
 	pb.RegisterChatServiceServer(grpcServer, chatService)
 
-	// Listen on specified host and port
 	addr := fmt.Sprintf("%s:%d", config.Server.Host, config.Server.Port)
 	lis, err := net.Listen("tcp", addr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", addr, err)
 	}
 
-	// Start server in a goroutine
-	logger.Info("Starting chat service", zap.String("address", addr))
+	sugaredLogger.Info("Starting chat service", zap.String("address", addr))
 	go func() {
 		if err := grpcServer.Serve(lis); err != nil {
-			logger.Error("Serve failed", zap.Error(err))
+			sugaredLogger.Error("Serve failed", zap.Error(err))
 		}
 	}()
 
-	// Wait for interrupt signal to gracefully shutdown the server
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 	<-sigChan
 
-	logger.Info("Shutting down chat service...")
+	sugaredLogger.Info("Shutting down chat service...")
 	grpcServer.GracefulStop()
-	logger.Info("Chat service stopped")
+	sugaredLogger.Info("Chat service stopped")
 
 	return nil
 }

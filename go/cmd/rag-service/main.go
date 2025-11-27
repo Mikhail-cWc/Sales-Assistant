@@ -16,7 +16,6 @@ import (
 )
 
 func main() {
-	// Initialize logger
 	logger, _ := zap.NewProduction()
 	defer logger.Sync()
 
@@ -27,7 +26,6 @@ func main() {
 		RunE:  run,
 	}
 
-	// Add flags
 	rootCmd.Flags().StringP("host", "", "localhost", "Host to bind the server to")
 	rootCmd.Flags().IntP("port", "p", 50052, "Port to bind the server to")
 
@@ -37,14 +35,12 @@ func main() {
 }
 
 func run(cmd *cobra.Command, args []string) error {
-	// Initialize logger
 	logger, err := zap.NewProduction()
 	if err != nil {
 		return fmt.Errorf("create logger: %w", err)
 	}
 	defer logger.Sync()
 
-	// Get flags
 	host, err := cmd.Flags().GetString("host")
 	if err != nil {
 		return fmt.Errorf("get host flag: %w", err)
@@ -55,21 +51,17 @@ func run(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("get port flag: %w", err)
 	}
 
-	// Create RAG service
 	ragService := rag.NewService()
 
-	// Create gRPC server
 	grpcServer := grpc.NewServer()
 	pb.RegisterRAGServiceServer(grpcServer, ragService)
 
-	// Listen on specified host and port
 	addr := fmt.Sprintf("%s:%d", host, port)
 	lis, err := net.Listen("tcp", addr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", addr, err)
 	}
 
-	// Start server in a goroutine
 	logger.Info("Starting RAG service", zap.String("address", addr))
 	go func() {
 		if err := grpcServer.Serve(lis); err != nil {
@@ -77,7 +69,6 @@ func run(cmd *cobra.Command, args []string) error {
 		}
 	}()
 
-	// Wait for interrupt signal to gracefully shutdown the server
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 	<-sigChan

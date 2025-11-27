@@ -12,6 +12,15 @@ DATABASE_NAME ?= postgres
 DATABASE_SSL_MODE ?= disable
 DATABASE_MIGRATIONS_PATH ?= ../../../database/migrations
 RAG_ADDRESS ?= localhost:50052
+RAG_TLS_ENABLED ?= false
+RAG_CERT_FILE ?= ""
+RAG_KEY_FILE ?= ""
+RAG_CA_FILE ?= ""
+RAG_CONNECTION_TIMEOUT ?= 10
+RAG_REQUEST_TIMEOUT ?= 30
+RAG_MAX_MESSAGE_SIZE ?= 4194304
+RAG_KEEPALIVE_TIME ?= 600
+RAG_KEEPALIVE_TIMEOUT ?= 20
 
 generate: generate-db-env generate-config
 
@@ -22,19 +31,28 @@ generate-db-env:
 
 generate-config:
 	@echo "+ $@"
-	mkdir -p config
-	cp chat-service.yaml.template config/chat-service.yaml
-	sed -i.bak "s/{server_host}/$(SERVER_HOST)/g" config/chat-service.yaml
-	sed -i.bak "s/{server_port}/$(SERVER_PORT)/g" config/chat-service.yaml
-	sed -i.bak "s/{database_host}/$(DATABASE_HOST)/g" config/chat-service.yaml
-	sed -i.bak "s/{database_port}/$(DATABASE_PORT)/g" config/chat-service.yaml
-	sed -i.bak "s/{database_user}/$(PG_USER)/g" config/chat-service.yaml
-	sed -i.bak "s/{database_password}/$(PG_PASSWORD)/g" config/chat-service.yaml
-	sed -i.bak "s/{database_name}/$(DATABASE_NAME)/g" config/chat-service.yaml
-	sed -i.bak "s/{database_ssl_mode}/$(DATABASE_SSL_MODE)/g" config/chat-service.yaml
-	sed -i.bak "s|{database_migrations_path}|$(DATABASE_MIGRATIONS_PATH)|g" config/chat-service.yaml
-	sed -i.bak "s/{rag_address}/$(RAG_ADDRESS)/g" config/chat-service.yaml
-	rm -f config/chat-service.yaml.bak
+	mkdir -p $(GENERATED_DIR)
+	cp chat-service.yaml.template $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{server_host}/$(SERVER_HOST)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{server_port}/$(SERVER_PORT)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{database_host}/$(DATABASE_HOST)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{database_port}/$(DATABASE_PORT)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{database_user}/$(PG_USER)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{database_password}/$(PG_PASSWORD)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{database_name}/$(DATABASE_NAME)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{database_ssl_mode}/$(DATABASE_SSL_MODE)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s|{database_migrations_path}|$(DATABASE_MIGRATIONS_PATH)|g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{rag_address}/$(RAG_ADDRESS)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{rag_tls_enabled}/$(RAG_TLS_ENABLED)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{rag_cert_file}/$(RAG_CERT_FILE)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{rag_key_file}/$(RAG_KEY_FILE)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{rag_ca_file}/$(RAG_CA_FILE)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{rag_connection_timeout}/$(RAG_CONNECTION_TIMEOUT)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{rag_request_timeout}/$(RAG_REQUEST_TIMEOUT)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{rag_max_message_size}/$(RAG_MAX_MESSAGE_SIZE)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{rag_keepalive_time}/$(RAG_KEEPALIVE_TIME)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s/{rag_keepalive_timeout}/$(RAG_KEEPALIVE_TIMEOUT)/g" $(GENERATED_DIR)/chat-service.yaml
+	rm -f $(GENERATED_DIR)/chat-service.yaml.bak
 
 docker_up:
 	@echo "+ $@"
@@ -53,6 +71,8 @@ test_database:
 	cd ../go && go test ./internal/database -v
 
 test_chat_service:
+	@echo "Starting RAG service in background..."
+	cd .. && cd go && go run ./cmd/rag-service > /dev/null 2>&1 &
 	export DB_HOST=localhost && \
 	export DB_PORT=5432 && \
 	export DB_USER=$(PG_USER) && \
@@ -61,21 +81,22 @@ test_chat_service:
 	export DB_MIGRATIONS_PATH=../../../database/migrations && \
 	go clean -testcache && \
 	cd ../go && go test ./internal/service/chat -v
+	pkill -f "rag-service" || true
 
 test: test_database test_chat_service
 
 run-chat-client:
 	cd .. && cd go && go run ./cmd/chat-client
 
-run-all: gen-configs
+run-all: generate-config
 	@echo "Starting RAG service in background..."
-	cd .. && cd go && go run ./cmd/rag-service > /dev/null 2>&1 &
+	cd ../go && go run ./cmd/rag-service > /dev/null 2>&1 &
 	@echo "Starting chat service in background..."
-	cd .. && cd go && go run ./cmd/chat-service -c ../dev/config/chat-service.yaml > /dev/null 2>&1 &
+	cd ../go && go run ./cmd/chat-service -c ../dev/$(GENERATED_DIR)/chat-service.yaml > /dev/null 2>&1 &
 	@echo "Waiting for services to start..."
-	sleep 3
+	sleep 5
 	@echo "Running chat client..."
-	cd .. && cd go && go run ./cmd/chat-client
+	cd ../go && go run ./cmd/chat-client
 	@echo "Stopping services..."
 	pkill -f "rag-service" || true
 	pkill -f "chat-service" || true
