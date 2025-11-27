@@ -2,12 +2,13 @@ package chat
 
 import (
 	"context"
-	"fmt"
 
 	"sales-assistant/internal/database"
+	"sales-assistant/internal/grpcutil"
 
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
+	"go.uber.org/zap"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -16,32 +17,33 @@ import (
 	ragpb "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/rag"
 )
 
-// RagConfig represents the RAG service configuration
-type RagConfig struct {
-	Address string
-	// Add other gRPC options as needed
-}
+const (
+	defaultPageSize    = 10
+	maxPageSize        = 100
+	defaultContextSize = 10
+	defaultTopK        = 5
+)
 
-// Service implements the ChatService gRPC service
 type Service struct {
 	chat.UnimplementedChatServiceServer
-	db  *database.DB
-	rag RagConfig
+	db     *database.DB
+	rag    grpcutil.GRPCConfig
+	logger *zap.SugaredLogger
 }
 
-// NewService creates a new chat service
-func NewService(db *database.DB, ragCfg RagConfig) *Service {
+func NewService(db *database.DB, ragCfg grpcutil.GRPCConfig, logger *zap.SugaredLogger) *Service {
 	return &Service{
-		db:  db,
-		rag: ragCfg,
+		db:     db,
+		rag:    ragCfg,
+		logger: logger,
 	}
 }
 
-// CreateDialog creates a new dialog
 func (s *Service) CreateDialog(ctx context.Context, _ *emptypb.Empty) (*chat.Dialog, error) {
 	dialog, err := s.db.CreateDialog(ctx)
 	if err != nil {
-		return nil, err
+		s.logger.Errorw("failed to create dialog", "error", err)
+		return nil, status.Errorf(codes.Internal, "internal error")
 	}
 
 	return &chat.Dialog{
@@ -51,19 +53,19 @@ func (s *Service) CreateDialog(ctx context.Context, _ *emptypb.Empty) (*chat.Dia
 	}, nil
 }
 
-// ListDialogs lists all dialogs with pagination
 func (s *Service) ListDialogs(ctx context.Context, req *chat.ListDialogsRequest) (*chat.ListDialogsResponse, error) {
 	pageSize := int(req.GetPageSize())
 	if pageSize <= 0 {
-		pageSize = 10 // default page size
+		pageSize = defaultPageSize
 	}
-	if pageSize > 100 {
-		pageSize = 100 // max page size
+	if pageSize > maxPageSize {
+		pageSize = maxPageSize
 	}
 
 	dialogs, nextPageToken, err := s.db.ListDialogs(ctx, pageSize, req.GetPageToken())
 	if err != nil {
-		return nil, err
+		s.logger.Errorw("failed to list dialogs", "error", err)
+		return nil, status.Errorf(codes.Internal, "internal error")
 	}
 
 	protoDialogs := make([]*chat.Dialog, 0, len(dialogs))
@@ -81,19 +83,17 @@ func (s *Service) ListDialogs(ctx context.Context, req *chat.ListDialogsRequest)
 	}, nil
 }
 
-// DeleteDialog deletes a dialog by ID
 func (s *Service) DeleteDialog(ctx context.Context, req *chat.DeleteDialogRequest) (*emptypb.Empty, error) {
 	err := s.db.DeleteDialog(ctx, req.GetDialogId())
 	if err != nil {
-		return nil, err
+		s.logger.Errorw("failed to delete dialog", "error", err)
+		return nil, status.Errorf(codes.Internal, "internal error")
 	}
 
 	return &emptypb.Empty{}, nil
 }
 
-// SendMessage sends a message and returns a streaming response
 func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatService_SendMessageServer) error {
-	// Convert protobuf message type to database message type
 	var messageType string
 	switch req.GetMessageType() {
 	case message.MessageType_MESSAGE_TYPE_USER:
@@ -101,10 +101,9 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 	case message.MessageType_MESSAGE_TYPE_ASSISTANT:
 		messageType = database.AssistantMessageType
 	default:
-		messageType = database.UserMessageType // default to user message
+		messageType = database.UserMessageType
 	}
 
-	// Create the user message in the database
 	userMessage, err := s.db.CreateMessage(
 		stream.Context(),
 		req.GetDialogId(),
@@ -112,10 +111,10 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		messageType,
 	)
 	if err != nil {
-		return err
+		s.logger.Errorw("failed to create user message", "error", err)
+		return status.Errorf(codes.Internal, "internal error")
 	}
 
-	// Convert to protobuf message
 	protoUserMessage := &message.Message{
 		MessageId:   userMessage.ID,
 		DialogId:    userMessage.DialogID,
@@ -124,7 +123,6 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		CreatedAt:   timestamppb.New(userMessage.CreatedAt),
 	}
 
-	// Send the complete user message
 	if err := stream.Send(&chat.SendMessageResponse{
 		Response: &chat.SendMessageResponse_CompleteMessage{
 			CompleteMessage: protoUserMessage,
@@ -133,16 +131,14 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		return err
 	}
 
-	// Get context messages for RAG
-	messages, _, err := s.db.ListMessages(stream.Context(), req.GetDialogId(), 10, "")
+	messages, _, err := s.db.ListMessages(stream.Context(), req.GetDialogId(), defaultContextSize, "")
 	if err != nil {
-		return fmt.Errorf("get context messages: %w", err)
+		s.logger.Errorw("failed to get context messages", "error", err)
+		return status.Errorf(codes.Internal, "internal error")
 	}
 
-	// Convert database messages to protobuf messages
 	protoMessages := make([]*message.Message, 0, len(messages))
 	for _, m := range messages {
-		// Convert database message type to protobuf message type
 		var msgType message.MessageType
 		switch m.MessageType {
 		case database.UserMessageType:
@@ -162,30 +158,29 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		})
 	}
 
-	// Connect to RAG service
-	conn, err := grpc.Dial(s.rag.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpcutil.NewGRPCConnection(s.rag)
 	if err != nil {
-		return fmt.Errorf("connect to RAG service: %w", err)
+		s.logger.Errorw("failed to connect to RAG service", "error", err)
+		return status.Errorf(codes.Internal, "internal error")
 	}
 	defer conn.Close()
 
-	// Create RAG client
 	ragClient := ragpb.NewRAGServiceClient(conn)
 
-	// Prepare RAG request
 	ragReq := &ragpb.GenerateAnswerRequest{
-		Query:   req.GetContent(),
-		Context: protoMessages,
-		TopK:    5,
+		Query:     req.GetContent(),
+		Context:   protoMessages,
+		TopK:      defaultTopK,
+		UserId:    "",
+		SessionId: req.DialogId,
 	}
 
-	// Call RAG service
 	ragStream, err := ragClient.GenerateAnswer(stream.Context(), ragReq)
 	if err != nil {
-		return fmt.Errorf("call RAG service: %w", err)
+		s.logger.Errorw("failed to call RAG service", "error", err)
+		return status.Errorf(codes.Internal, "internal error")
 	}
 
-	// Process RAG response stream
 	var assistantContent string
 	for {
 		ragResp, err := ragStream.Recv()
@@ -195,7 +190,6 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 
 		switch resp := ragResp.GetResponse().(type) {
 		case *ragpb.GenerateAnswerResponse_Chunk:
-			// Send chunk to client
 			if err := stream.Send(&chat.SendMessageResponse{
 				Response: &chat.SendMessageResponse_Chunk{
 					Chunk: resp.Chunk,
@@ -207,12 +201,16 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		case *ragpb.GenerateAnswerResponse_CompleteAnswer:
 			assistantContent = resp.CompleteAnswer
 		case *ragpb.GenerateAnswerResponse_Metadata:
-			// We could send metadata to the client if needed
-			// For now, we'll just log it
+			if err := stream.Send(&chat.SendMessageResponse{
+				Response: &chat.SendMessageResponse_RagMetadata{
+					RagMetadata: resp.Metadata,
+				},
+			}); err != nil {
+				return err
+			}
 		}
 	}
 
-	// Create the assistant message in the database
 	assistantMessage, err := s.db.CreateMessage(
 		stream.Context(),
 		req.GetDialogId(),
@@ -220,10 +218,10 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		database.AssistantMessageType,
 	)
 	if err != nil {
-		return err
+		s.logger.Errorw("failed to create assistant message", "error", err)
+		return status.Errorf(codes.Internal, "internal error")
 	}
 
-	// Convert to protobuf message
 	protoAssistantMessage := &message.Message{
 		MessageId:   assistantMessage.ID,
 		DialogId:    assistantMessage.DialogID,
@@ -232,7 +230,6 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		CreatedAt:   timestamppb.New(assistantMessage.CreatedAt),
 	}
 
-	// Send the complete assistant message
 	if err := stream.Send(&chat.SendMessageResponse{
 		Response: &chat.SendMessageResponse_CompleteMessage{
 			CompleteMessage: protoAssistantMessage,
@@ -244,19 +241,19 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 	return nil
 }
 
-// ListMessages lists messages for a dialog with pagination
 func (s *Service) ListMessages(ctx context.Context, req *chat.ListMessagesRequest) (*chat.ListMessagesResponse, error) {
 	pageSize := int(req.GetPageSize())
 	if pageSize <= 0 {
-		pageSize = 10 // default page size
+		pageSize = defaultPageSize
 	}
-	if pageSize > 100 {
-		pageSize = 100 // max page size
+	if pageSize > maxPageSize {
+		pageSize = maxPageSize
 	}
 
 	messages, nextPageToken, err := s.db.ListMessages(ctx, req.GetDialogId(), pageSize, req.GetPageToken())
 	if err != nil {
-		return nil, err
+		s.logger.Errorw("failed to list messages", "error", err)
+		return nil, status.Errorf(codes.Internal, "internal error")
 	}
 
 	protoMessages := make([]*message.Message, 0, len(messages))

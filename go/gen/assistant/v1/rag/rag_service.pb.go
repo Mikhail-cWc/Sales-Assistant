@@ -27,6 +27,8 @@ type GenerateAnswerRequest struct {
 	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
 	Context       []*message.Message     `protobuf:"bytes,2,rep,name=context,proto3" json:"context,omitempty"`
 	TopK          int64                  `protobuf:"varint,3,opt,name=top_k,json=topK,proto3" json:"top_k,omitempty"`
+	UserId        string                 `protobuf:"bytes,4,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	SessionId     string                 `protobuf:"bytes,5,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -80,6 +82,20 @@ func (x *GenerateAnswerRequest) GetTopK() int64 {
 		return x.TopK
 	}
 	return 0
+}
+
+func (x *GenerateAnswerRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *GenerateAnswerRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
 }
 
 type GenerateAnswerResponse struct {
@@ -184,11 +200,14 @@ var File_assistant_v1_rag_rag_service_proto protoreflect.FileDescriptor
 
 const file_assistant_v1_rag_rag_service_proto_rawDesc = "" +
 	"\n" +
-	"\"assistant/v1/rag/rag_service.proto\x12\x10assistant.v1.rag\x1a\x1aassistant/v1/rag/rag.proto\x1a\"assistant/v1/message/message.proto\"{\n" +
+	"\"assistant/v1/rag/rag_service.proto\x12\x10assistant.v1.rag\x1a\x1aassistant/v1/rag/rag.proto\x1a\"assistant/v1/message/message.proto\"\xb3\x01\n" +
 	"\x15GenerateAnswerRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x127\n" +
 	"\acontext\x18\x02 \x03(\v2\x1d.assistant.v1.message.MessageR\acontext\x12\x13\n" +
-	"\x05top_k\x18\x03 \x01(\x03R\x04topK\"\xa4\x01\n" +
+	"\x05top_k\x18\x03 \x01(\x03R\x04topK\x12\x17\n" +
+	"\auser_id\x18\x04 \x01(\tR\x06userId\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x05 \x01(\tR\tsessionId\"\xa4\x01\n" +
 	"\x16GenerateAnswerResponse\x12\x16\n" +
 	"\x05chunk\x18\x01 \x01(\tH\x00R\x05chunk\x12)\n" +
 	"\x0fcomplete_answer\x18\x02 \x01(\tH\x00R\x0ecompleteAnswer\x12;\n" +

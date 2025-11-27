@@ -8,14 +8,18 @@ from typing import ClassVar as _ClassVar, Iterable as _Iterable, Mapping as _Map
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class GenerateAnswerRequest(_message.Message):
-    __slots__ = ("query", "context", "top_k")
+    __slots__ = ("query", "context", "top_k", "user_id", "session_id")
     QUERY_FIELD_NUMBER: _ClassVar[int]
     CONTEXT_FIELD_NUMBER: _ClassVar[int]
     TOP_K_FIELD_NUMBER: _ClassVar[int]
+    USER_ID_FIELD_NUMBER: _ClassVar[int]
+    SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     query: str
     context: _containers.RepeatedCompositeFieldContainer[_message_pb2.Message]
     top_k: int
-    def __init__(self, query: _Optional[str] = ..., context: _Optional[_Iterable[_Union[_message_pb2.Message, _Mapping]]] = ..., top_k: _Optional[int] = ...) -> None: ...
+    user_id: str
+    session_id: str
+    def __init__(self, query: _Optional[str] = ..., context: _Optional[_Iterable[_Union[_message_pb2.Message, _Mapping]]] = ..., top_k: _Optional[int] = ..., user_id: _Optional[str] = ..., session_id: _Optional[str] = ...) -> None: ...
 
 class GenerateAnswerResponse(_message.Message):
     __slots__ = ("chunk", "complete_answer", "metadata")
