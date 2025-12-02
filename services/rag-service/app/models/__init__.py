@@ -3,7 +3,6 @@
 """
 
 from .cache import CacheEntry
-from .document import DocumentMetadata
 from .llm import GenerationConfig, LLMResponse
 from .message import Message, MessageRole
 from .rag import RAGContext, RAGRequest, RAGResponse
@@ -14,7 +13,6 @@ __all__ = [
     "GenerationConfig",
     "LLMResponse",
     "CacheEntry",
-    "DocumentMetadata",
     "RAGRequest",
     "RAGResponse",
     "RAGContext",

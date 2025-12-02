@@ -1,13 +1,6 @@
 from .embeddings import BaseEmbeddings, OpenAICompatibleEmbeddings
 from .llm import BaseLLM, OpenRouterLLM
-from .models import (
-    CacheEntry,
-    DocumentMetadata,
-    GenerationConfig,
-    LLMResponse,
-    Message,
-    MessageRole,
-)
+from .models import CacheEntry, GenerationConfig, LLMResponse, Message, MessageRole
 from .vectore_store import QdrantVectorStoreManager, VectorStoreManager
 
 __all__ = [
@@ -23,7 +16,6 @@ __all__ = [
     "GenerationConfig",
     "LLMResponse",
     "CacheEntry",
-    "DocumentMetadata",
     # Vector Store
     "VectorStoreManager",
     "QdrantVectorStoreManager",
