@@ -1,0 +1,14 @@
+services:
+  db:
+    build: ./db
+    configs:
+      - source: postgresql_conf
+        target: /etc/postgresql.conf
+    container_name: db
+    env_file: ../generated/db.env
+    ports:
+      - "5432:5432"
+
+configs:
+  postgresql_conf:
+    file: ./db/postgresql.conf
