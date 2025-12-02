@@ -1,0 +1,81 @@
+package main
+
+import (
+	"fmt"
+	"net"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"sales-assistant/internal/service/rag"
+
+	pb "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/rag"
+	"github.com/spf13/cobra"
+	"go.uber.org/zap"
+	"google.golang.org/grpc"
+)
+
+func main() {
+	logger, _ := zap.NewProduction()
+	defer logger.Sync()
+
+	rootCmd := &cobra.Command{
+		Use:   "rag-service",
+		Short: "RAG service for the Sales Assistant",
+		Long:  "A gRPC RAG service for the Sales Assistant application",
+		RunE:  run,
+	}
+
+	rootCmd.Flags().StringP("host", "", "localhost", "Host to bind the server to")
+	rootCmd.Flags().IntP("port", "p", 50052, "Port to bind the server to")
+
+	if err := rootCmd.Execute(); err != nil {
+		logger.Fatal("Execute command", zap.Error(err))
+	}
+}
+
+func run(cmd *cobra.Command, args []string) error {
+	logger, err := zap.NewProduction()
+	if err != nil {
+		return fmt.Errorf("create logger: %w", err)
+	}
+	defer logger.Sync()
+
+	host, err := cmd.Flags().GetString("host")
+	if err != nil {
+		return fmt.Errorf("get host flag: %w", err)
+	}
+
+	port, err := cmd.Flags().GetInt("port")
+	if err != nil {
+		return fmt.Errorf("get port flag: %w", err)
+	}
+
+	ragService := rag.NewService()
+
+	grpcServer := grpc.NewServer()
+	pb.RegisterRAGServiceServer(grpcServer, ragService)
+
+	addr := fmt.Sprintf("%s:%d", host, port)
+	lis, err := net.Listen("tcp", addr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", addr, err)
+	}
+
+	logger.Info("Starting RAG service", zap.String("address", addr))
+	go func() {
+		if err := grpcServer.Serve(lis); err != nil {
+			logger.Error("Serve failed", zap.Error(err))
+		}
+	}()
+
+	sigChan := make(chan os.Signal, 1)
+	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
+	<-sigChan
+
+	logger.Info("Shutting down RAG service...")
+	grpcServer.GracefulStop()
+	logger.Info("RAG service stopped")
+
+	return nil
+}
