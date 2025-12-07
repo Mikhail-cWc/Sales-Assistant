@@ -3,13 +3,18 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-project_root = Path(__file__).parent.parent.parent.parent
-proto_gen_path = project_root / "api" / "gen" / "py"
+app_dir = Path(__file__).parent.parent  # /app or services/rag-service
+docker_proto_path = app_dir / "api" / "gen" / "py"
+local_proto_path = app_dir.parent.parent / "py" / "gen"
+project_proto_path = app_dir.parent.parent / "api" / "gen" / "py"
 
-if str(proto_gen_path) not in sys.path:
-    sys.path.insert(0, str(proto_gen_path))
-if str(project_root) not in sys.path:
-    sys.path.insert(0, str(project_root))
+
+for proto_path in [docker_proto_path, local_proto_path, project_proto_path]:
+    if proto_path.exists():
+        proto_path_str = str(proto_path)
+        if proto_path_str not in sys.path:
+            sys.path.insert(0, proto_path_str)
+        break
 
 from .config import Config
 from .grpc.server import start_grpc_server

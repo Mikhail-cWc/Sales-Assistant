@@ -23,7 +23,7 @@ from assistant.v1.rag import rag_service_pb2, rag_service_pb2_grpc
 
 
 def main():
-    server_address = "localhost:50051"
+    server_address = "localhost:50052"
     channel = grpc.insecure_channel(server_address)
     stub = rag_service_pb2_grpc.RAGServiceStub(channel)
 

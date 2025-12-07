@@ -1,13 +1,17 @@
 import contextvars
 import logging
+import traceback
 from functools import wraps
 from typing import Any, Callable, Optional
 
-from langfuse import Langfuse, LangfuseGeneration
+from langfuse import Langfuse, LangfuseGeneration, get_client, propagate_attributes
 
 from .dummy_tracer import DummySpan, DummyTrace
 
 logger = logging.getLogger(__name__)
+
+# Глобальный tracer instance (устанавливается при инициализации приложения)
+_global_tracer: Optional["Tracer"] = None
 
 # Context variable для хранения текущего trace/span в thread-safe режиме
 _current_trace: contextvars.ContextVar[Optional["Trace"]] = contextvars.ContextVar(
@@ -17,30 +21,8 @@ _current_span: contextvars.ContextVar[Optional["Span"]] = contextvars.ContextVar
     "_current_span", default=None
 )
 
-# Максимальный размер строковых значений для атрибутов
-_MAX_ATTRIBUTE_SIZE = 10000
-
-
-def _truncate_value(value: Any, max_size: int) -> Any:
-    """
-    Обрезает строковые значения до максимального размера.
-
-    :param value: Значение для обрезки
-    :param max_size: Максимальный размер
-    :returns: Обрезанное значение
-    """
-    if isinstance(value, str) and len(value) > max_size:
-        return value[:max_size] + f"... (truncated, original length: {len(value)})"
-    return value
-
 
 def _get_current_metadata(observation: Any) -> dict[str, Any]:
-    """
-    Получает текущие metadata из observation.
-
-    :param observation: Langfuse observation объект
-    :returns: Словарь metadata
-    """
     try:
         if hasattr(observation, "metadata") and observation.metadata:
             if isinstance(observation.metadata, dict):
@@ -50,10 +32,56 @@ def _get_current_metadata(observation: Any) -> dict[str, Any]:
     return {}
 
 
+def set_global_tracer(tracer: Optional["Tracer"]) -> None:
+    """
+    Устанавливает глобальный tracer instance.
+
+    Должен вызываться один раз при инициализации приложения.
+
+    :param tracer: Tracer instance или None для отключения трейсинга
+    """
+    global _global_tracer
+    _global_tracer = tracer
+    if tracer:
+        logger.debug("Global tracer has been set")
+    else:
+        logger.debug("Global tracer has been cleared")
+
+
+def get_global_tracer() -> Optional["Tracer"]:
+    """
+    Получает глобальный tracer instance.
+
+    :returns: Глобальный tracer или None если не установлен
+    """
+    return _global_tracer
+
+
+def get_current_trace() -> "Trace | DummyTrace":
+    """
+    Получает текущий trace из контекста.
+
+    Удобная функция для получения trace без необходимости иметь tracer instance.
+    Использует глобальный tracer для доступа к контексту.
+
+    :returns: Текущий trace или DummyTrace если трейсинг отключен или trace не установлен
+    """
+    trace = _current_trace.get()
+    if trace is None:
+        return DummyTrace(name="no-trace")
+    return trace
+
+
+def get_current_span() -> Optional["Span"]:
+    """
+    Получает текущий span из контекста.
+
+    :returns: Текущий span или None если не установлен
+    """
+    return _current_span.get()
+
+
 class Tracer:
-    """
-    Tracer для создания и управления traces в Langfuse.
-    """
 
     def __init__(
         self,
@@ -62,7 +90,6 @@ class Tracer:
         host: str = "https://cloud.langfuse.com",
         enabled: bool = True,
         service_name: str = "rag-service",
-        max_attribute_size: int = _MAX_ATTRIBUTE_SIZE,
     ):
         """
         Инициализация Tracer.
@@ -72,11 +99,9 @@ class Tracer:
         :param host: URL Langfuse сервера
         :param enabled: Включен ли трейсинг
         :param service_name: Имя сервиса
-        :param max_attribute_size: Максимальный размер строковых атрибутов
         """
         self.service_name = service_name
         self.enabled = enabled
-        self.max_attribute_size = max_attribute_size
 
         if not enabled:
             logger.info("Tracing is disabled")
@@ -128,8 +153,6 @@ class Tracer:
             trace = self.langfuse.start_observation(
                 as_type=as_type,
                 name=name,
-                # user_id=user_id,
-                # session_id=session_id,
                 metadata=metadata,
                 **kwargs,
             )
@@ -137,11 +160,12 @@ class Tracer:
                 name=name,
                 trace=trace,
                 enabled=True,
-                max_attribute_size=self.max_attribute_size,
+                user_id=user_id,
+                session_id=session_id,
             )
             _current_trace.set(trace_obj)
 
-            logger.debug(f"Started trace: {name}")
+            logger.debug(f"Started trace: {name} (user_id={user_id}, session_id={session_id})")
             return trace_obj
         except Exception as e:
             logger.error(f"Failed to start trace: {e}", exc_info=True)
@@ -225,7 +249,8 @@ class Trace:
         name: str,
         trace: Optional[LangfuseGeneration] = None,
         enabled: bool = True,
-        max_attribute_size: int = _MAX_ATTRIBUTE_SIZE,
+        user_id: Optional[str] = None,
+        session_id: Optional[str] = None,
     ):
         """
         Инициализация Trace.
@@ -233,13 +258,15 @@ class Trace:
         :param name: Имя trace
         :param trace: Langfuse trace объект
         :param enabled: Включен ли трейсинг
-        :param max_attribute_size: Максимальный размер строковых атрибутов
+        :param user_id: ID пользователя (опционально)
+        :param session_id: ID сессии (опционально)
         """
         self.name = name
         self._trace = trace
         self.enabled = enabled
-        self.max_attribute_size = max_attribute_size
         self._parent_span: Optional["Span"] = None
+        self.user_id = user_id
+        self.session_id = session_id
 
     def start_span(
         self,
@@ -284,7 +311,6 @@ class Trace:
                 span=span,
                 enabled=True,
                 parent_span=parent_span,
-                max_attribute_size=self.max_attribute_size,
             )
             _current_span.set(span_obj)
             logger.debug(f"Started span: {name}")
@@ -304,8 +330,6 @@ class Trace:
             return
 
         try:
-            value = _truncate_value(value, self.max_attribute_size)
-
             # Список стандартных параметров Langfuse
             standard_params = {
                 "input",
@@ -395,6 +419,9 @@ class Trace:
             self.set_status("error")
             if exc_val:
                 self.set_attribute("status_message", str(exc_val))
+                self.set_attribute("error_type", type(exc_val).__name__)
+            if exc_tb:
+                self.set_attribute("stack_trace", "".join(traceback.format_tb(exc_tb)))
         else:
             self.set_status("success")
         self.end()
@@ -411,7 +438,6 @@ class Span:
         span: Optional[Any] = None,
         enabled: bool = True,
         parent_span: Optional["Span"] = None,
-        max_attribute_size: int = _MAX_ATTRIBUTE_SIZE,
     ):
         """
         Инициализация Span.
@@ -420,13 +446,11 @@ class Span:
         :param span: Langfuse span объект
         :param enabled: Включен ли трейсинг
         :param parent_span: Родительский span (для восстановления контекста)
-        :param max_attribute_size: Максимальный размер строковых атрибутов
         """
         self.name = name
         self._span = span
         self.enabled = enabled
         self._parent_span = parent_span
-        self.max_attribute_size = max_attribute_size
 
     def set_attribute(self, key: str, value: Any) -> None:
         """
@@ -439,8 +463,6 @@ class Span:
             return
 
         try:
-            value = _truncate_value(value, self.max_attribute_size)
-
             standard_params = {
                 "input",
                 "output",
@@ -529,6 +551,9 @@ class Span:
             self.set_status("error", str(exc_val))
             if exc_val:
                 self.set_attribute("status_message", str(exc_val))
+                self.set_attribute("error_type", type(exc_val).__name__)
+            if exc_tb:
+                self.set_attribute("stack_trace", "".join(traceback.format_tb(exc_tb)))
         else:
             self.set_status("success")
         self.end()

@@ -7,19 +7,13 @@ from requests.exceptions import RequestException, Timeout
 
 from ..models.llm import GenerationConfig, LLMResponse
 from ..models.message import Message
-from ..tracing.dummy_tracer import DummyTrace
-from ..tracing.tracer import Tracer
+from ..tracing.cost_calculator import calculate_llm_cost, format_cost_details
 from .base import BaseLLM
 
 logger = logging.getLogger(__name__)
 
 
 class OpenRouterLLM(BaseLLM):
-    """
-    Реализация BaseLLM для OpenAI-совместимых API (OpenRouter, OpenAI и др.).
-
-    Поддерживает как синхронную генерацию, так и стриминг ответов.
-    """
 
     def __init__(
         self,
@@ -29,7 +23,6 @@ class OpenRouterLLM(BaseLLM):
         base_url: str = "https://openrouter.ai/api/v1",
         timeout: int = 60,
         max_retries: int = 3,
-        tracer: Optional[Tracer] = None,
     ):
         """
         Инициализация OpenRouter LLM.
@@ -40,7 +33,6 @@ class OpenRouterLLM(BaseLLM):
         :param base_url: Базовый URL API (по умолчанию OpenRouter)
         :param timeout: Таймаут запросов в секундах
         :param max_retries: Максимальное количество повторных попыток при ошибках
-        :param tracer: Tracer для трассировки (опционально)
         """
         if not api_key:
             raise ValueError("API key cannot be empty")
@@ -55,16 +47,10 @@ class OpenRouterLLM(BaseLLM):
         self.proxies = proxies or {}
         self.timeout = timeout
         self.max_retries = max_retries
-        self.tracer = tracer
 
         logger.info(f"Initialized OpenRouterLLM with model={model}, base_url={self.base_url}")
 
     def _headers(self) -> dict[str, str]:
-        """
-        Возвращает заголовки для HTTP запросов.
-
-        :returns: Словарь с заголовками авторизации и типа контента
-        """
         return {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
@@ -73,13 +59,7 @@ class OpenRouterLLM(BaseLLM):
     def _merge_config_kwargs(
         self, config: Optional[GenerationConfig] = None, **kwargs
     ) -> dict[str, Any]:
-        """
-        Объединяет конфигурацию и дополнительные параметры.
 
-        :param config: Конфигурация генерации
-        :param kwargs: Дополнительные параметры (имеют приоритет над config)
-        :returns: Объединенный словарь параметров
-        """
         request_kwargs: dict[str, Any] = {}
         if config:
             request_kwargs.update(config.to_kwargs())
@@ -87,13 +67,6 @@ class OpenRouterLLM(BaseLLM):
         return request_kwargs
 
     def _parse_response(self, data: dict[str, Any]) -> LLMResponse:
-        """
-        Парсит ответ API и создает LLMResponse.
-
-        :param data: JSON ответ от API
-        :returns: Объект LLMResponse с данными ответа
-        :raises ValueError: Если структура ответа неверна
-        """
         try:
             choices = data.get("choices", [])
             if not choices:
@@ -121,14 +94,6 @@ class OpenRouterLLM(BaseLLM):
             raise ValueError(f"Invalid API response structure: {e}") from e
 
     def _make_request(self, payload: dict[str, Any], stream: bool = False) -> requests.Response:
-        """
-        Выполняет HTTP запрос к API с обработкой ошибок и retry логикой.
-
-        :param payload: Данные для отправки
-        :param stream: Включить стриминг ответа
-        :returns: Response объект
-        :raises RequestException: При ошибках запроса
-        """
 
         for attempt in range(1, self.max_retries + 1):
             try:
@@ -183,8 +148,6 @@ class OpenRouterLLM(BaseLLM):
 
         request_kwargs = self._merge_config_kwargs(config, **kwargs)
 
-        trace = self.tracer.get_current_trace() if self.tracer else DummyTrace("no-tracer")
-
         payload = {
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}],
@@ -193,48 +156,31 @@ class OpenRouterLLM(BaseLLM):
 
         logger.debug(f"Generating response for prompt (length={len(prompt)})")
 
-        with trace.start_span(
-            name="llm.generate",
-            as_type="generation",
-            input=prompt,
-            model=self.model,
-            model_parameters=request_kwargs,
-            metadata={
-                "prompt_length": len(prompt),
-            },
-        ) as span:
-            try:
-                response = self._make_request(payload, stream=False)
-                data = response.json()
-                result = self._parse_response(data)
+        try:
+            response = self._make_request(payload, stream=False)
+            data = response.json()
+            result = self._parse_response(data)
 
-                span.set_attributes(
-                    {
-                        "output": result.content,
-                        "response_length": len(result.content),
-                        "finish_reason": result.finish_reason,
-                    }
-                )
+            if result.usage:
+                # Добавляем расчет стоимости
+                cost_info = calculate_llm_cost(result.model, result.usage)
+                if cost_info:
+                    logger.info(f"Request cost: {format_cost_details(cost_info)}")
 
-                if result.usage:
-                    span.set_attribute("usage_details", result.usage)
+            logger.info(
+                f"Generated response: model={result.model}, "
+                f"tokens={result.total_tokens}, "
+                f"finish_reason={result.finish_reason}"
+            )
 
-                logger.info(
-                    f"Generated response: model={result.model}, "
-                    f"tokens={result.total_tokens}, "
-                    f"finish_reason={result.finish_reason}"
-                )
+            return result
 
-                return result
-
-            except RequestException as e:
-                span.set_attribute("error_type", type(e).__name__)
-                logger.error(f"Failed to generate response: {e}")
-                raise
-            except ValueError as e:
-                span.set_attribute("error_type", type(e).__name__)
-                logger.error(f"Invalid response format: {e}")
-                raise
+        except RequestException as e:
+            logger.error(f"Failed to generate response: {e}")
+            raise
+        except ValueError as e:
+            logger.error(f"Invalid response format: {e}")
+            raise
 
     def generate_stream(
         self, prompt: str, config: Optional[GenerationConfig] = None, **kwargs
@@ -244,8 +190,6 @@ class OpenRouterLLM(BaseLLM):
 
         request_kwargs = self._merge_config_kwargs(config, **kwargs)
         request_kwargs["stream"] = True
-
-        trace = self.tracer.get_current_trace() if self.tracer else DummyTrace("no-tracer")
 
         payload = {
             "model": self.model,
@@ -259,79 +203,63 @@ class OpenRouterLLM(BaseLLM):
         chunk_count = 0
         usage_info = None
 
-        with trace.start_span(
-            name="llm.generate_stream",
-            as_type="generation",
-            input=prompt,
-            model=self.model,
-            model_parameters=request_kwargs,
-            metadata={
-                "prompt_length": len(prompt),
-                "streaming": True,
-            },
-        ) as span:
-            try:
-                response = self._make_request(payload, stream=True)
+        try:
+            response = self._make_request(payload, stream=True)
 
-                for line in response.iter_lines(decode_unicode=True):
-                    if not line:
+            for line in response.iter_lines(decode_unicode=True):
+                if not line:
+                    continue
+
+                if not line.startswith("data: "):
+                    continue
+
+                data_str = line[len("data: ") :].strip()
+
+                if data_str == "[DONE]":
+                    logger.debug(f"Stream completed: {chunk_count} chunks")
+                    break
+
+                try:
+                    chunk_data = json.loads(data_str)
+
+                    if "usage" in chunk_data:
+                        usage_info = chunk_data["usage"]
+
+                    choices = chunk_data.get("choices", [])
+                    if not choices:
                         continue
 
-                    if not line.startswith("data: "):
-                        continue
+                    delta = choices[0].get("delta", {})
+                    content = delta.get("content")
 
-                    data_str = line[len("data: ") :].strip()
+                    if content:
+                        if isinstance(content, bytes):
+                            content = content.decode("utf-8")
+                        elif not isinstance(content, str):
+                            content = str(content)
 
-                    if data_str == "[DONE]":
-                        logger.debug(f"Stream completed: {chunk_count} chunks")
-                        break
+                        full_content.append(content)
+                        chunk_count += 1
+                        yield content
 
-                    try:
-                        chunk_data = json.loads(data_str)
+                except json.JSONDecodeError as e:
+                    logger.warning(f"Failed to parse stream chunk: {e}, data: {data_str[:100]}")
+                    continue
+                except (KeyError, IndexError) as e:
+                    logger.warning(f"Unexpected stream chunk structure: {e}")
+                    continue
 
-                        if "usage" in chunk_data:
-                            usage_info = chunk_data["usage"]
+            complete_content = "".join(full_content)
 
-                        choices = chunk_data.get("choices", [])
-                        if not choices:
-                            continue
+            if usage_info:
+                # Добавляем расчет стоимости для generate_stream
+                cost_info = calculate_llm_cost(self.model, usage_info)
+                if cost_info:
+                    logger.info(f"Stream request cost: {format_cost_details(cost_info)}")
 
-                        delta = choices[0].get("delta", {})
-                        content = delta.get("content")
-
-                        if content:
-                            if isinstance(content, bytes):
-                                content = content.decode("utf-8")
-                            elif not isinstance(content, str):
-                                content = str(content)
-
-                            full_content.append(content)
-                            chunk_count += 1
-                            yield content
-
-                    except json.JSONDecodeError as e:
-                        logger.warning(f"Failed to parse stream chunk: {e}, data: {data_str[:100]}")
-                        continue
-                    except (KeyError, IndexError) as e:
-                        logger.warning(f"Unexpected stream chunk structure: {e}")
-                        continue
-
-                complete_content = "".join(full_content)
-                span.set_attributes(
-                    {
-                        "output": complete_content,
-                        "response_length": len(complete_content),
-                        "chunk_count": chunk_count,
-                    }
-                )
-
-                if usage_info:
-                    span.set_attribute("usage_details", usage_info)
-
-            except RequestException as e:
-                span.set_attribute("error_type", type(e).__name__)
-                logger.error(f"Failed to stream response: {e}")
-                raise
+        except RequestException as e:
+            logger.error(f"Failed to stream response: {e}")
+            raise
 
     def chat(
         self,
@@ -341,8 +269,6 @@ class OpenRouterLLM(BaseLLM):
     ) -> LLMResponse:
         if not messages:
             raise ValueError("Messages list cannot be empty")
-
-        trace = self.tracer.get_current_trace() if self.tracer else DummyTrace("no-tracer")
 
         request_kwargs = self._merge_config_kwargs(config, **kwargs)
 
@@ -360,49 +286,30 @@ class OpenRouterLLM(BaseLLM):
             f"last_role={messages[-1].role.value if messages else 'unknown'}"
         )
 
-        last_message = messages[-1].content if messages else ""
-        with trace.start_span(
-            name="llm.chat",
-            as_type="generation",
-            input=last_message,
-            model=self.model,
-            model_parameters=request_kwargs,
-            metadata={
-                "messages_count": len(messages),
-                "history": [msg.to_dict() for msg in messages],
-            },
-        ) as span:
-            try:
-                response = self._make_request(payload, stream=False)
-                data = response.json()
-                result = self._parse_response(data)
+        try:
+            response = self._make_request(payload, stream=False)
+            data = response.json()
+            result = self._parse_response(data)
 
-                span.set_attributes(
-                    {
-                        "output": result.content,
-                        "response_length": len(result.content),
-                        "finish_reason": result.finish_reason,
-                    }
-                )
+            if result.usage:
+                # Добавляем расчет стоимости для chat
+                cost_info = calculate_llm_cost(result.model, result.usage)
+                if cost_info:
+                    logger.info(f"Chat request cost: {format_cost_details(cost_info)}")
 
-                if result.usage:
-                    span.set_attribute("usage_details", result.usage)
+            logger.info(
+                f"Chat response: tokens={result.total_tokens}, "
+                f"finish_reason={result.finish_reason}"
+            )
 
-                logger.info(
-                    f"Chat response: tokens={result.total_tokens}, "
-                    f"finish_reason={result.finish_reason}"
-                )
+            return result
 
-                return result
-
-            except RequestException as e:
-                span.set_attribute("error_type", type(e).__name__)
-                logger.error(f"Failed to get chat response: {e}")
-                raise
-            except ValueError as e:
-                span.set_attribute("error_type", type(e).__name__)
-                logger.error(f"Invalid response format: {e}")
-                raise
+        except RequestException as e:
+            logger.error(f"Failed to get chat response: {e}")
+            raise
+        except ValueError as e:
+            logger.error(f"Invalid response format: {e}")
+            raise
 
     def chat_stream(
         self,
@@ -412,8 +319,6 @@ class OpenRouterLLM(BaseLLM):
     ) -> Generator[str, None, None]:
         if not messages:
             raise ValueError("Messages list cannot be empty")
-
-        trace = self.tracer.get_current_trace() if self.tracer else DummyTrace("no-tracer")
 
         request_kwargs = self._merge_config_kwargs(config, **kwargs)
         request_kwargs["stream"] = True
@@ -435,81 +340,63 @@ class OpenRouterLLM(BaseLLM):
         chunk_count = 0
         usage_info = None
 
-        last_message = messages[-1].content if messages else ""
-        with trace.start_span(
-            name="llm.chat_stream",
-            as_type="generation",
-            input=last_message,
-            model=self.model,
-            model_parameters=request_kwargs,
-            metadata={
-                "messages_count": len(messages),
-                "history": [msg.to_dict() for msg in messages],
-                "streaming": True,
-            },
-        ) as span:
-            try:
-                response = self._make_request(payload, stream=True)
+        try:
+            response = self._make_request(payload, stream=True)
 
-                for line in response.iter_lines(decode_unicode=True):
-                    if not line:
+            for line in response.iter_lines(decode_unicode=True):
+                if not line:
+                    continue
+
+                if not line.startswith("data: "):
+                    continue
+
+                data_str = line[len("data: ") :].strip()
+
+                if data_str == "[DONE]":
+                    logger.debug(f"Chat stream completed: {chunk_count} chunks")
+                    break
+
+                try:
+                    chunk_data = json.loads(data_str)
+
+                    if "usage" in chunk_data:
+                        usage_info = chunk_data["usage"]
+
+                    choices = chunk_data.get("choices", [])
+                    if not choices:
                         continue
 
-                    if not line.startswith("data: "):
-                        continue
+                    delta = choices[0].get("delta", {})
+                    content = delta.get("content")
 
-                    data_str = line[len("data: ") :].strip()
+                    if content:
+                        if isinstance(content, bytes):
+                            content = content.decode("utf-8")
+                        elif not isinstance(content, str):
+                            content = str(content)
 
-                    if data_str == "[DONE]":
-                        logger.debug(f"Chat stream completed: {chunk_count} chunks")
-                        break
+                        full_content.append(content)
+                        chunk_count += 1
+                        yield content
 
-                    try:
-                        chunk_data = json.loads(data_str)
+                except json.JSONDecodeError as e:
+                    logger.warning(f"Failed to parse stream chunk: {e}, data: {data_str[:100]}")
+                    continue
+                except (KeyError, IndexError) as e:
+                    logger.warning(f"Unexpected stream chunk structure: {e}")
+                    continue
 
-                        if "usage" in chunk_data:
-                            usage_info = chunk_data["usage"]
+            complete_content = "".join(full_content)
 
-                        choices = chunk_data.get("choices", [])
-                        if not choices:
-                            continue
+            if usage_info:
+                # Добавляем расчет стоимости для chat_stream
+                cost_info = calculate_llm_cost(self.model, usage_info)
+                if cost_info:
+                    logger.info(f"Chat stream request cost: {format_cost_details(cost_info)}")
 
-                        delta = choices[0].get("delta", {})
-                        content = delta.get("content")
-
-                        if content:
-                            if isinstance(content, bytes):
-                                content = content.decode("utf-8")
-                            elif not isinstance(content, str):
-                                content = str(content)
-
-                            full_content.append(content)
-                            chunk_count += 1
-                            yield content
-
-                    except json.JSONDecodeError as e:
-                        logger.warning(f"Failed to parse stream chunk: {e}, data: {data_str[:100]}")
-                        continue
-                    except (KeyError, IndexError) as e:
-                        logger.warning(f"Unexpected stream chunk structure: {e}")
-                        continue
-
-                complete_content = "".join(full_content)
-                span.set_attributes(
-                    {
-                        "output": complete_content,
-                        "response_length": len(complete_content),
-                        "chunk_count": chunk_count,
-                    }
-                )
-
-                if usage_info:
-                    span.set_attribute("usage_details", usage_info)
-
-            except RequestException as e:
-                span.set_attribute("error_type", type(e).__name__)
-                logger.error(f"Failed to stream chat response: {e}")
-                raise
+        except RequestException as e:
+            logger.error(f"Failed to stream chat response: {e}")
+            raise
 
     def get_model_name(self) -> str:
         return self.model
