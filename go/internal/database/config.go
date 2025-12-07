@@ -26,8 +26,13 @@ type Config struct {
 }
 
 func (c *Config) ConnectionString() string {
+	password := c.Password
+	if os.Getenv("DB_PASSWORD") != "" {
+		password = string(os.Getenv("DB_PASSWORD"))
+	}
+	fmt.Println(password)
 	return fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s",
-		c.Host, c.Port, c.User, c.Password, c.DBName, c.SSLMode)
+		c.Host, c.Port, c.User, password, c.DBName, c.SSLMode)
 }
 
 func (c *Config) Init() error {

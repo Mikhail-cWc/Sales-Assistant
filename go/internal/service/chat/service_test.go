@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -44,9 +45,12 @@ func TestChatService(t *testing.T) {
 		}
 	}
 
+	port, err := strconv.Atoi(os.Getenv("DB_PORT"))
+	require.NoError(t, err)
+
 	cfg := &database.Config{
 		Host:           os.Getenv("DB_HOST"),
-		Port:           mustParseInt(t, os.Getenv("DB_PORT")),
+		Port:           port,
 		User:           os.Getenv("DB_USER"),
 		Password:       os.Getenv("DB_PASSWORD"),
 		DBName:         os.Getenv("DB_NAME"),
@@ -428,11 +432,6 @@ func testListMessagesWithPagination(t *testing.T, ctx context.Context, service *
 
 	require.True(t, resp1.Messages[4].CreatedAt.AsTime().After(resp2.Messages[0].CreatedAt.AsTime()))
 	require.True(t, resp2.Messages[4].CreatedAt.AsTime().After(resp3.Messages[0].CreatedAt.AsTime()))
-}
-
-func mustParseInt(t *testing.T, s string) int {
-	t.Helper()
-	return 5432
 }
 
 func mustAbsPath(t *testing.T, s string) string {

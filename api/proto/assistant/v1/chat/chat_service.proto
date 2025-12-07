@@ -7,24 +7,47 @@ import "assistant/v1/rag/rag.proto";
 import "assistant/v1/message/message.proto";
 
 import "google/protobuf/empty.proto";
+import "google/api/annotations.proto";
 
 option go_package = "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/chat;chat";
 
 service ChatService {
   // Create a new dialog
-  rpc CreateDialog(google.protobuf.Empty) returns (Dialog);
+  rpc CreateDialog(google.protobuf.Empty) returns (Dialog) {
+    option (google.api.http) = {
+      post: "/v1/chat/dialogs"
+      body: "*"
+    };
+  }
   
   // List all dialogs for a user
-  rpc ListDialogs(ListDialogsRequest) returns (ListDialogsResponse);
+  rpc ListDialogs(ListDialogsRequest) returns (ListDialogsResponse) {
+    option (google.api.http) = {
+      get: "/v1/chat/dialogs"
+    };
+  }
   
   // Delete a dialog
-  rpc DeleteDialog(DeleteDialogRequest) returns (google.protobuf.Empty);
+  rpc DeleteDialog(DeleteDialogRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      delete: "/v1/chat/dialogs/{dialog_id}"
+    };
+  }
   
   // Send a message and get a response
-  rpc SendMessage(SendMessageRequest) returns (stream SendMessageResponse);
+  rpc SendMessage(SendMessageRequest) returns (stream SendMessageResponse) {
+    option (google.api.http) = {
+      post: "/v1/chat/dialogs/{dialog_id}/messages"
+      body: "*"
+    };
+  }
   
   // List messages for a dialog
-  rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse);
+  rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse) {
+    option (google.api.http) = {
+      get: "/v1/chat/dialogs/{dialog_id}/messages"
+    };
+  }
 }
 
 message ListDialogsRequest {

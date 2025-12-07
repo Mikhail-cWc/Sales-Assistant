@@ -9,6 +9,11 @@ GO_GEN_DIR := go/$(GEN_DIR)
 PY_GEN_DIR := py/$(GEN_DIR)
 PROTO_FILES := $(shell find $(PROTO_DIR) -name '*.proto')
 
+DOCKER_REGISTRY ?= crpnlqhd9j38md2rro72
+GOARCH ?= amd64
+GOOS ?= linux
+VER := $(shell date +%Y%m%d%H%M%S)
+
 proto-go:
 	@echo "Generating Go code from proto files..."
 	@mkdir -p $(GO_ROOT_DIR)
@@ -43,7 +48,18 @@ proto-python:
 	@touch $(PY_GEN_DIR)/assistant/v1/chat/__init__.py
 	@touch $(PY_GEN_DIR)/assistant/v1/rag/__init__.py
 
-proto: proto-go proto-python
+proto-descriptor:
+	@echo "Generating proto descriptor for Envoy..."
+	@mkdir -p deploy/files/envoy
+	protoc \
+		--include_imports \
+		--descriptor_set_out=deploy/files/envoy/proto.pb \
+		--proto_path=$(PROTO_DIR) \
+		$(PROTO_DIR)/assistant/v1/message/*.proto \
+		$(PROTO_DIR)/assistant/v1/chat/*.proto \
+		$(PROTO_DIR)/assistant/v1/rag/*.proto
+
+proto: proto-go proto-python proto-descriptor
 
 clean:
 	@echo "Cleaning generated files..."
@@ -56,5 +72,18 @@ install-tools:
 	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
 	pip3 install -r requirements.txt
 
-all: clean proto
+build_chat_service_linux:
+	cd go && GOOS=$(GOOS) GOARCH=$(GOARCH) go build -o chat-service cmd/chat-service/main.go
+
+build_chat_service_docker: build_chat_service_linux
+	mv go/chat-service docker/chat-service && \
+	cd docker/chat-service && \
+	cp -r ../../database/migrations . && \
+	docker build . -t "cr.yandex/$(DOCKER_REGISTRY)/chat-service:$(VER)" --platform linux/amd64 && \
+	rm chat-service && rm -rf migrations
+
+upload_chat_service_docker: build_chat_service_docker
+	docker push "cr.yandex/$(DOCKER_REGISTRY)/chat-service:$(VER)"
+
+chat_service: build_chat_service_docker upload_chat_service_docker
 
