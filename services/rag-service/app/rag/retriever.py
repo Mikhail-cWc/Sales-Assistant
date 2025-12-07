@@ -2,9 +2,9 @@ import logging
 from typing import Optional
 
 from langchain_core.documents import Document
+from langchain_core.embeddings import Embeddings
 
-from ..tracing.dummy_tracer import DummyTrace
-from ..tracing.tracer import Tracer
+from ..tracing import get_current_span, get_current_trace
 from ..vectore_store.base import VectorStoreManager
 
 logger = logging.getLogger(__name__)
@@ -21,19 +21,19 @@ class DocumentRetriever:
     def __init__(
         self,
         vector_store: VectorStoreManager,
+        embeddings: Embeddings,
         default_top_k: int = 5,
-        tracer: Optional[Tracer] = None,
     ):
         """
         Инициализация DocumentRetriever.
 
         :param vector_store: Менеджер векторного хранилища
+        :param embeddings: Объект Embeddings для создания эмбеддингов
         :param default_top_k: Количество документов для поиска по умолчанию
-        :param tracer: Tracer для трассировки (опционально)
         """
         self.vector_store = vector_store
+        self.embeddings = embeddings
         self.default_top_k = default_top_k
-        self.tracer = tracer
 
         logger.info(f"Initialized DocumentRetriever with default_top_k={default_top_k}")
 
@@ -47,6 +47,11 @@ class DocumentRetriever:
         """
         Ищет релевантные документы в векторной БД.
 
+        Создает структуру трейсов:
+        - span: retriever (родительский)
+          ├─ span: retriever.embed_query
+          └─ span: retriever.search_qdrant
+
         :param query: Поисковый запрос
         :param top_k: Количество документов для поиска (если None, используется default_top_k)
         :param filter: Фильтр по метаданным (например, {"source": "manual.pdf"})
@@ -56,27 +61,54 @@ class DocumentRetriever:
         if top_k is None:
             top_k = self.default_top_k
 
-        trace = self.tracer.get_current_trace() if self.tracer else DummyTrace("no-tracer")
+        trace = get_current_trace()
 
         logger.debug(f"Searching documents for query: {query[:50]}..., top_k={top_k}")
 
+        metadata = {
+            "top_k": top_k,
+            "has_filter": filter is not None,
+        }
+
         with trace.start_span(
-            name="retriever.search_documents",
+            name="retriever",
             as_type="retriever",
             input=query,
-            metadata={
-                "top_k": top_k,
-                "has_filter": filter is not None,
-            },
-        ) as span:
+            metadata=metadata,
+        ):
             try:
-                documents = self.vector_store.search_documents(
-                    query=query,
-                    k=top_k,
-                    filter=filter,
-                    return_scores=return_scores,
-                )
-                logger.info(f"Found {len(documents)} documents")
+                query_embedding = None
+                with trace.start_span(
+                    name="retriever.embed_query",
+                    as_type="embedding",
+                    input=query,
+                    metadata={"query_length": len(query)},
+                ) as embed_span:
+                    query_embedding = self.embeddings.embed_query(query)
+                    embed_span.set_attributes(
+                        {
+                            "vector_size": len(query_embedding),
+                            "output": query_embedding,
+                        }
+                    )
+
+                documents = None
+                with trace.start_span(
+                    name="retriever.search_qdrant",
+                    as_type="span",
+                    input=query[:200],
+                    metadata={
+                        "top_k": top_k,
+                        "has_filter": filter is not None,
+                    },
+                ) as search_span:
+                    documents = self.vector_store.search_by_vector(
+                        query_vector=query_embedding,
+                        k=top_k,
+                        filter=filter,
+                        return_scores=return_scores,
+                    )
+                    logger.info(f"Found {len(documents)} documents")
 
                 source_urls = self.extract_source_urls(documents)
 
@@ -88,21 +120,26 @@ class DocumentRetriever:
                     for document, score in documents
                 ]
 
-                span.set_attributes(
-                    {
-                        "output": output,
-                        "documents_count": len(documents),
-                        "sources_count": len(source_urls),
-                        "sources": source_urls,
-                    }
-                )
+                parent_span = get_current_span()
+                if parent_span and parent_span.name == "retriever":
+                    parent_span.set_attributes(
+                        {
+                            "output": output,
+                            "documents_count": len(documents),
+                            "sources_count": len(source_urls),
+                            "sources": source_urls,
+                        }
+                    )
+
                 if return_scores:
                     return [document for document, _ in documents]
                 else:
                     return documents
 
             except Exception as e:
-                span.set_attribute("error_type", type(e).__name__)
+                parent_span = get_current_span()
+                if parent_span and parent_span.name == "retriever":
+                    parent_span.set_attribute("error_type", type(e).__name__)
                 logger.error(f"Failed to retrieve documents: {e}")
                 raise
 
