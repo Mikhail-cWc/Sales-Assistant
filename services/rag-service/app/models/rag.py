@@ -14,11 +14,15 @@ class RAGRequest:
     :param query: Поисковый запрос пользователя
     :param context: История сообщений (TODO: реализовать для будущей поддержки)
     :param top_k: Количество документов для поиска (по умолчанию 5)
+    :param user_id: Идентификатор пользователя
+    :param session_id: Идентификатор сессии
     """
 
     query: str
     context: list[Message] = field(default_factory=list)
     top_k: int = 5
+    user_id: str = ""
+    session_id: str = ""
 
 
 @dataclass

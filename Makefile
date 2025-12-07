@@ -2,14 +2,16 @@
 
 API_DIR := api
 PROTO_DIR := $(API_DIR)/proto
-ROOT_GEN_DIR := $(API_DIR)/gen
-GO_GEN_DIR := $(ROOT_GEN_DIR)/go
-PY_GEN_DIR := $(ROOT_GEN_DIR)/py
+GEN_DIR := gen
+GO_ROOT_DIR := go
+PY_ROOT_DIR := py
+GO_GEN_DIR := go/$(GEN_DIR)
+PY_GEN_DIR := py/$(GEN_DIR)
 PROTO_FILES := $(shell find $(PROTO_DIR) -name '*.proto')
 
 proto-go:
 	@echo "Generating Go code from proto files..."
-	@mkdir -p $(ROOT_GEN_DIR)
+	@mkdir -p $(GO_ROOT_DIR)
 	@mkdir -p $(GO_GEN_DIR)
 	protoc \
 		--go_out=$(GO_GEN_DIR) \
@@ -23,7 +25,7 @@ proto-go:
 
 proto-python:
 	@echo "Generating Python code from proto files..."
-	@mkdir -p $(ROOT_GEN_DIR)
+	@mkdir -p $(PY_ROOT_DIR)
 	@mkdir -p $(PY_GEN_DIR)
 	python3 -m grpc_tools.protoc \
 		-I$(PROTO_DIR) \
@@ -45,7 +47,8 @@ proto: proto-go proto-python
 
 clean:
 	@echo "Cleaning generated files..."
-	rm -rf $(ROOT_GEN_DIR)
+	rm -rf $(GO_GEN_DIR)
+	rm -rf $(PY_GEN_DIR)
 
 install-tools:
 	@echo "Installing protoc plugins..."

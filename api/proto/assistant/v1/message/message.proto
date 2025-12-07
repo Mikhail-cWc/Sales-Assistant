@@ -4,7 +4,7 @@ package assistant.v1.message;
 
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/Mikhail-cWc/Sales-Assistant/api/gen/go/assistant/v1/message;message";
+option go_package = "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/message;message";
 
 enum MessageType {
   MESSAGE_TYPE_UNSPECIFIED = 0;

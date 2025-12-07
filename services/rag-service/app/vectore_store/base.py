@@ -31,6 +31,7 @@ class VectorStoreManager(ABC):
     def add_documents(
         self,
         documents: list[Document],
+        embeddings: Embeddings,
         source: Optional[str] = None,
         tags: Optional[list[str]] = None,
         metadata: Optional[dict[str, Any]] = None,
@@ -53,6 +54,7 @@ class VectorStoreManager(ABC):
           - createdAt: Дата создания (str, ISO format)
 
         :param documents: Список LangChain Document объектов с полной структурой чанка в метаданных
+        :param embeddings: Объект Embeddings для создания эмбеддингов документов
         :param source: Источник чанка (переопределяет source из метаданных документа, если указан)
         :param tags: Теги чанка (объединяются с тегами из метаданных документа, если указаны)
         :param metadata: Дополнительные метаданные (объединяются с метаданными документа)
@@ -61,17 +63,17 @@ class VectorStoreManager(ABC):
         pass
 
     @abstractmethod
-    def search_documents(
+    def search_by_vector(
         self,
-        query: str,
+        query_vector: list[float],
         k: int = 5,
         filter: Optional[dict[str, Any]] = None,
         return_scores: bool = False,
     ) -> list[Document]:
         """
-        Поиск похожих документов в коллекции documents.
+        Поиск похожих документов по готовому вектору запроса.
 
-        :param query: Поисковый запрос
+        :param query_vector: Готовый вектор эмбеддинга запроса
         :param k: Количество результатов
         :param filter: Фильтр по метаданным (например, {"source": "manual.pdf"})
         :param return_scores: Возвращать оценки схожести
@@ -82,6 +84,7 @@ class VectorStoreManager(ABC):
     @abstractmethod
     def add_to_cache(
         self,
+        embeddings: Embeddings,
         entry: CacheEntry | None = None,
         query_text: str | None = None,
         response: str | None = None,
@@ -90,6 +93,7 @@ class VectorStoreManager(ABC):
         """
         Добавляет запись в semantic_cache.
 
+        :param embeddings: Объект Embeddings для создания эмбеддинга запроса
         :param entry: Объект CacheEntry (приоритет над отдельными параметрами)
         :type entry: CacheEntry | None
         :param query_text: Текст запроса пользователя (если entry не указан)
@@ -105,11 +109,16 @@ class VectorStoreManager(ABC):
 
     @abstractmethod
     def search_cache(
-        self, query: str, k: int = 1, score_threshold: Optional[float] = None
+        self,
+        embeddings: Embeddings,
+        query: str,
+        k: int = 1,
+        score_threshold: Optional[float] = None,
     ) -> Optional[CacheEntry]:
         """
         Ищет в semantic_cache похожий запрос.
 
+        :param embeddings: Объект Embeddings для создания эмбеддинга запроса
         :param query: Поисковый запрос
         :type query: str
         :param k: Количество результатов
