@@ -10,7 +10,7 @@ DATABASE_HOST ?= localhost
 DATABASE_PORT ?= 5433
 DATABASE_NAME ?= postgres
 DATABASE_SSL_MODE ?= disable
-DATABASE_MIGRATIONS_PATH ?= ../../../database/migrations
+DATABASE_MIGRATIONS_PATH ?= ../database/migrations
 RAG_ADDRESS ?= localhost:50052
 RAG_TLS_ENABLED ?= false
 RAG_CERT_FILE ?= ""
@@ -101,4 +101,56 @@ run-all: generate-config
 	pkill -f "rag-service" || true
 	pkill -f "chat-service" || true
 
-.PHONY: run-chat-client run-all
+generate-secrets: ## Сгенерировать секретные ключи
+	@echo "Секретные ключи для .env файла:"
+	@echo ""
+	@echo "ENCRYPTION_KEY:"
+	@openssl rand -hex 32
+	@echo ""
+	@echo "NEXTAUTH_SECRET:"
+	@openssl rand -hex 32
+	@echo ""
+	@echo "SALT:"
+	@openssl rand -hex 16
+	@echo ""
+	@echo "Скопируйте эти значения в .env файл"
+
+generate-langfuse-keys: ## Сгенерировать ключи для автоматической инициализации Langfuse
+	@echo "🔑 Генерация ключей для автоматической инициализации Langfuse..."
+	@echo ""
+	@ORG_ID=$$(openssl rand -hex 8); \
+	PROJECT_ID=$$(openssl rand -hex 8); \
+	PUBLIC_KEY=$$(openssl rand -hex 16); \
+	SECRET_KEY=$$(openssl rand -hex 16); \
+	PASSWORD=$$(openssl rand -base64 16 | tr -d "=+/" | cut -c1-16); \
+	echo "Сгенерированные ключи (добавьте в .env):"; \
+	echo ""; \
+	echo "# Организация"; \
+	echo "LANGFUSE_INIT_ORG_ID=org-$$ORG_ID"; \
+	echo "LANGFUSE_INIT_ORG_NAME=MyOrganization"; \
+	echo ""; \
+	echo "# Проект"; \
+	echo "LANGFUSE_INIT_PROJECT_ID=proj-$$PROJECT_ID"; \
+	echo "LANGFUSE_INIT_PROJECT_NAME=Sales Assistant"; \
+	echo "LANGFUSE_INIT_PROJECT_PUBLIC_KEY=pk-lf-$$PUBLIC_KEY"; \
+	echo "LANGFUSE_INIT_PROJECT_SECRET_KEY=sk-lf-$$SECRET_KEY"; \
+	echo ""; \
+	echo "# Пользователь"; \
+	echo "LANGFUSE_INIT_USER_EMAIL=admin@example.com"; \
+	echo "LANGFUSE_INIT_USER_NAME=Admin User"; \
+	echo "LANGFUSE_INIT_USER_PASSWORD=$$PASSWORD"; \
+	echo ""; \
+	echo "📝 Скопируйте эти значения в секцию Auto-initialization в .env файле"; \
+	echo "   и раскомментируйте их (уберите символы #)"; \
+	echo ""; \
+	echo "💡 После этого используйте те же ключи для RAG сервиса:"; \
+	echo "   LANGFUSE_PUBLIC_KEY=\$${LANGFUSE_INIT_PROJECT_PUBLIC_KEY}"; \
+	echo "   LANGFUSE_SECRET_KEY=\$${LANGFUSE_INIT_PROJECT_SECRET_KEY}"; \
+	echo ""; \
+	echo "✅ БЕЗОПАСНОСТЬ: При повторных запусках Langfuse НЕ перезапишет"; \
+	echo "   существующие ресурсы. Можно безопасно оставлять эти переменные в .env"
+
+.PHONY: generate-secrets generate-langfuse-keys run-chat-client run-all generate generate-db-env generate-config \
+	docker_up docker_down docker_restart docker_logs docker_ps \
+	docker_up_all docker_up_infra docker_build_rag docker_restart_rag \
+	docker_logs_rag docker_clean test test_database test_chat_service

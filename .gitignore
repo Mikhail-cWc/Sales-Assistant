@@ -1,3 +1,10 @@
+# other
+services/rag-service/rag_eval
+NOTES
+.cursor
+.vscode
+.DS_Store
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -139,6 +146,7 @@ celerybeat.pid
 .env
 .envrc
 .venv
+.jupyter
 env/
 venv/
 ENV/
