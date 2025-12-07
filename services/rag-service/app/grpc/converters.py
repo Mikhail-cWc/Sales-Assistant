@@ -89,6 +89,8 @@ def proto_to_rag_request(
         query=proto_request.query,
         context=context,
         top_k=top_k,
+        user_id=proto_request.user_id if proto_request.user_id else "",
+        session_id=proto_request.session_id if proto_request.session_id else "",
     )
 
 
