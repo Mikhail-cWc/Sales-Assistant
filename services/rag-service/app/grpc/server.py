@@ -9,8 +9,7 @@ from ..config import Config
 from ..embeddings.openai_compatible import OpenAICompatibleEmbeddings
 from ..llm.openrouter_llm import OpenRouterLLM
 from ..rag.pipeline import RAGPipeline
-from ..tracing.grpc_interceptor import TracingInterceptor
-from ..tracing.tracer import Tracer
+from ..tracing import Tracer, get_global_tracer, set_global_tracer
 from ..vectore_store.qdrant import QdrantVectorStoreManager
 from .rag_service import RAGServiceServicer
 
@@ -18,12 +17,6 @@ logger = logging.getLogger(__name__)
 
 
 def create_grpc_server(config: Config) -> grpc.Server:
-    """
-    Создает и настраивает gRPC сервер.
-
-    :param config: Конфигурация сервиса
-    :returns: Настроенный gRPC сервер
-    """
     logger.info("Initializing dependencies...")
 
     tracer = None
@@ -35,8 +28,10 @@ def create_grpc_server(config: Config) -> grpc.Server:
             enabled=config.langfuse.enabled,
             service_name="rag-service",
         )
-        logger.info("Tracer initialized for RAG pipeline")
+        set_global_tracer(tracer)
+        logger.info("Global tracer initialized for RAG pipeline")
     else:
+        set_global_tracer(None)
         logger.info("Tracing is disabled, skipping tracer setup")
 
     embeddings = OpenAICompatibleEmbeddings(
@@ -46,7 +41,6 @@ def create_grpc_server(config: Config) -> grpc.Server:
         timeout=config.embeddings.timeout,
         max_retries=config.embeddings.max_retries,
         vector_size=config.embeddings.vector_size,
-        tracer=tracer,
     )
 
     vector_store = QdrantVectorStoreManager(
@@ -61,30 +55,20 @@ def create_grpc_server(config: Config) -> grpc.Server:
         base_url=config.llm.base_url,
         timeout=config.llm.timeout,
         max_retries=config.llm.max_retries,
-        tracer=tracer,
     )
 
     rag_pipeline = RAGPipeline(
         llm=llm,
         vector_store=vector_store,
+        embeddings=embeddings,
         default_top_k=config.rag.default_top_k,
         cache_enabled=config.rag.cache_enabled,
         cache_threshold=config.rag.cache_threshold,
-        tracer=tracer,
     )
 
-    if tracer:
-        tracing_interceptor = TracingInterceptor(tracer)
-        server = grpc.server(
-            futures.ThreadPoolExecutor(max_workers=config.grpc.max_workers),
-            interceptors=[tracing_interceptor],
-        )
-        logger.info("Tracing interceptor added to gRPC server")
-    else:
-        server = grpc.server(futures.ThreadPoolExecutor(max_workers=config.grpc.max_workers))
-        logger.info("Tracing is disabled, skipping interceptor setup")
+    server = grpc.server(futures.ThreadPoolExecutor(max_workers=config.grpc.max_workers))
 
-    rag_service = RAGServiceServicer(rag_pipeline)
+    rag_service = RAGServiceServicer(rag_pipeline, tracer=tracer)
     rag_service_pb2_grpc.add_RAGServiceServicer_to_server(rag_service, server)
 
     logger.info("gRPC server created and configured")
@@ -92,11 +76,6 @@ def create_grpc_server(config: Config) -> grpc.Server:
 
 
 def start_grpc_server(config: Config) -> None:
-    """
-    Запускает gRPC сервер.
-
-    :param config: Конфигурация сервиса
-    """
     server = create_grpc_server(config)
 
     listen_addr = f"[::]:{config.grpc.port}"
@@ -110,4 +89,10 @@ def start_grpc_server(config: Config) -> None:
     except KeyboardInterrupt:
         logger.info("Shutting down gRPC server...")
         server.stop(grace=5)
+
+        tracer = get_global_tracer()
+        if tracer:
+            logger.info("Flushing remaining traces...")
+            tracer.flush()
+
         logger.info("gRPC server stopped")

@@ -2,7 +2,7 @@ from typing import Optional
 
 from langchain_core.documents import Document
 
-from ..models.message import Message
+from ..models.message import Message, MessageRole
 
 SYSTEM_PROMPT = """Ты - полезный AI-ассистент, который отвечает на вопросы пользователей на основе предоставленного контекста из документов.
 
@@ -58,7 +58,7 @@ def build_rag_prompt(
 
     :param query: Вопрос пользователя
     :param documents: Найденные документы из векторной БД
-    :param messages: История сообщений (TODO: реализовать для будущей поддержки)
+    :param messages: История сообщений из сессии
     :returns: Полный промпт для LLM
     """
     context_parts = []
@@ -71,13 +71,19 @@ def build_rag_prompt(
     else:
         context_parts.append("Контекст не найден.\n")
 
-    # История диалога (TODO: реализовать для будущей поддержки)
-    # if messages:
-    #     context_parts.append("\n=== ИСТОРИЯ ДИАЛОГА ===\n")
-    #     for msg in messages:
-    #         role = "Пользователь" if msg.role == MessageRole.USER else "Ассистент"
-    #         context_parts.append(f"{role}: {msg.content}\n")
-    #     context_parts.append("=== КОНЕЦ ИСТОРИИ ===\n")
+    if messages:
+        context_parts.append("\n=== ИСТОРИЯ ДИАЛОГА ===\n")
+        for msg in messages[::-1]:
+            if msg.role == MessageRole.USER:
+                role = "Пользователь"
+            elif msg.role == MessageRole.ASSISTANT:
+                role = "Ассистент"
+            elif msg.role == MessageRole.SYSTEM:
+                role = "Система"
+            else:
+                role = "Неизвестно"
+            context_parts.append(f"{role}: {msg.content}\n")
+        context_parts.append("=== КОНЕЦ ИСТОРИИ ===\n")
 
     prompt_parts = [
         SYSTEM_PROMPT,
