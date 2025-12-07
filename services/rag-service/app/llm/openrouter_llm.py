@@ -15,11 +15,6 @@ logger = logging.getLogger(__name__)
 
 
 class OpenRouterLLM(BaseLLM):
-    """
-    Реализация BaseLLM для OpenAI-совместимых API (OpenRouter, OpenAI и др.).
-
-    Поддерживает как синхронную генерацию, так и стриминг ответов.
-    """
 
     def __init__(
         self,
@@ -60,11 +55,6 @@ class OpenRouterLLM(BaseLLM):
         logger.info(f"Initialized OpenRouterLLM with model={model}, base_url={self.base_url}")
 
     def _headers(self) -> dict[str, str]:
-        """
-        Возвращает заголовки для HTTP запросов.
-
-        :returns: Словарь с заголовками авторизации и типа контента
-        """
         return {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
@@ -73,13 +63,7 @@ class OpenRouterLLM(BaseLLM):
     def _merge_config_kwargs(
         self, config: Optional[GenerationConfig] = None, **kwargs
     ) -> dict[str, Any]:
-        """
-        Объединяет конфигурацию и дополнительные параметры.
 
-        :param config: Конфигурация генерации
-        :param kwargs: Дополнительные параметры (имеют приоритет над config)
-        :returns: Объединенный словарь параметров
-        """
         request_kwargs: dict[str, Any] = {}
         if config:
             request_kwargs.update(config.to_kwargs())
@@ -87,13 +71,6 @@ class OpenRouterLLM(BaseLLM):
         return request_kwargs
 
     def _parse_response(self, data: dict[str, Any]) -> LLMResponse:
-        """
-        Парсит ответ API и создает LLMResponse.
-
-        :param data: JSON ответ от API
-        :returns: Объект LLMResponse с данными ответа
-        :raises ValueError: Если структура ответа неверна
-        """
         try:
             choices = data.get("choices", [])
             if not choices:
@@ -121,14 +98,6 @@ class OpenRouterLLM(BaseLLM):
             raise ValueError(f"Invalid API response structure: {e}") from e
 
     def _make_request(self, payload: dict[str, Any], stream: bool = False) -> requests.Response:
-        """
-        Выполняет HTTP запрос к API с обработкой ошибок и retry логикой.
-
-        :param payload: Данные для отправки
-        :param stream: Включить стриминг ответа
-        :returns: Response объект
-        :raises RequestException: При ошибках запроса
-        """
 
         for attempt in range(1, self.max_retries + 1):
             try:

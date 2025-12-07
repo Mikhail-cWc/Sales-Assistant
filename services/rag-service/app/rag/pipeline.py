@@ -46,7 +46,6 @@ class RAGPipeline:
         self.cache_threshold = cache_threshold
         self.tracer = tracer
 
-        # Инициализация DocumentRetriever для поиска документов
         self.retriever = DocumentRetriever(
             vector_store=vector_store,
             default_top_k=default_top_k,
