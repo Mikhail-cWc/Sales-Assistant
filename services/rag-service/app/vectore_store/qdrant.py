@@ -29,10 +29,14 @@ class QdrantVectorStoreManager(VectorStoreManager):
     Работает напрямую с QdrantClient без промежуточных обёрток.
     """
 
-    def __init__(self, qdrant_url: str, embeddings: Embeddings, vector_size: int = 1536):
+    def __init__(
+        self,
+        qdrant_url: str,
+        embeddings: Embeddings,
+        vector_size: int = 1536,
+    ):
         super().__init__(embeddings, vector_size)
         self.qdrant_url = qdrant_url
-        self.embeddings = embeddings
         self.vector_size = vector_size
 
         try:
@@ -72,50 +76,51 @@ class QdrantVectorStoreManager(VectorStoreManager):
     def add_documents(
         self,
         documents: list[Document],
+        embeddings: Embeddings,
         source: Optional[str] = None,
         tags: Optional[list[str]] = None,
         metadata: Optional[dict[str, Any]] = None,
     ) -> list[str]:
-        enriched_docs = []
-        custom_ids = []
-
-        for doc in documents:
-            doc_metadata = doc.metadata.copy()
-
-            custom_id = doc_metadata.get("id")
-            if custom_id:
-                custom_ids.append(custom_id)
-            else:
-                custom_ids.append(None)
-
-            if source:
-                doc_metadata["source"] = source
-            if tags:
-                existing_tags = doc_metadata.get("tags", [])
-                if isinstance(existing_tags, list):
-                    doc_metadata["tags"] = list(set(existing_tags + tags))
-                else:
-                    doc_metadata["tags"] = tags
-            if metadata:
-                existing_metadata = doc_metadata.get("metadata", {})
-                if isinstance(existing_metadata, dict):
-                    existing_metadata.update(metadata)
-                    doc_metadata["metadata"] = existing_metadata
-                else:
-                    doc_metadata["metadata"] = metadata
-
-            if "tags" in doc_metadata:
-                doc_metadata["tag"] = doc_metadata["tags"]
-
-            enriched_doc = Document(page_content=doc.page_content, metadata=doc_metadata)
-            enriched_docs.append(enriched_doc)
-
         try:
+            enriched_docs = []
+            custom_ids = []
+
+            for doc in documents:
+                doc_metadata = doc.metadata.copy()
+
+                custom_id = doc_metadata.get("id")
+                if custom_id:
+                    custom_ids.append(custom_id)
+                else:
+                    custom_ids.append(None)
+
+                if source:
+                    doc_metadata["source"] = source
+                if tags:
+                    existing_tags = doc_metadata.get("tags", [])
+                    if isinstance(existing_tags, list):
+                        doc_metadata["tags"] = list(set(existing_tags + tags))
+                    else:
+                        doc_metadata["tags"] = tags
+                if metadata:
+                    existing_metadata = doc_metadata.get("metadata", {})
+                    if isinstance(existing_metadata, dict):
+                        existing_metadata.update(metadata)
+                        doc_metadata["metadata"] = existing_metadata
+                    else:
+                        doc_metadata["metadata"] = metadata
+
+                if "tags" in doc_metadata:
+                    doc_metadata["tag"] = doc_metadata["tags"]
+
+                enriched_doc = Document(page_content=doc.page_content, metadata=doc_metadata)
+                enriched_docs.append(enriched_doc)
+
             points = []
             returned_ids = []
 
             for i, doc in enumerate(enriched_docs):
-                embedding = self.embeddings.embed_query(doc.page_content)
+                embedding = embeddings.embed_query(doc.page_content)
 
                 point_id = custom_ids[i] if custom_ids[i] else str(uuid.uuid4())
                 returned_ids.append(point_id)
@@ -198,21 +203,19 @@ class QdrantVectorStoreManager(VectorStoreManager):
         else:
             return None
 
-    def search_documents(
+    def search_by_vector(
         self,
-        query: str,
+        query_vector: list[float],
         k: int = 5,
         filter: Optional[dict[str, Any]] = None,
         return_scores: bool = False,
     ) -> list[Document]:
         try:
-            query_embedding = self.embeddings.embed_query(query)
-
             qdrant_filter = self._build_filter(filter)
 
             search_result = self.client.search(
                 collection_name=self.COLLECTION_DOCUMENTS,
-                query_vector=query_embedding,
+                query_vector=query_vector,
                 limit=k,
                 query_filter=qdrant_filter,
                 with_payload=True,
@@ -232,11 +235,12 @@ class QdrantVectorStoreManager(VectorStoreManager):
             else:
                 return [doc for doc, _ in documents]
         except Exception as e:
-            logger.error(f"Failed to search documents: {e}")
+            logger.error(f"Failed to search documents by vector: {e}")
             raise
 
     def add_to_cache(
         self,
+        embeddings: Embeddings,
         entry: CacheEntry | None = None,
         query_text: str | None = None,
         response: str | None = None,
@@ -259,7 +263,7 @@ class QdrantVectorStoreManager(VectorStoreManager):
             )
 
         try:
-            query_embedding = self.embeddings.embed_query(cache_entry.query_text)
+            query_embedding = embeddings.embed_query(cache_entry.query_text)
 
             entry_id = str(uuid.uuid4())
             try:
@@ -288,16 +292,21 @@ class QdrantVectorStoreManager(VectorStoreManager):
 
             logger.info(f"Added entry to '{self.COLLECTION_SEMANTIC_CACHE}'")
             cache_entry.entry_id = entry_id
+
             return entry_id
         except Exception as e:
             logger.error(f"Failed to add to cache: {e}")
             raise
 
     def search_cache(
-        self, query: str, k: int = 1, score_threshold: Optional[float] = None
+        self,
+        embeddings: Embeddings,
+        query: str,
+        k: int = 1,
+        score_threshold: Optional[float] = None,
     ) -> Optional[CacheEntry]:
         try:
-            query_embedding = self.embeddings.embed_query(query)
+            query_embedding = embeddings.embed_query(query)
 
             search_results: list[ScoredPoint] = self.client.search(
                 collection_name=self.COLLECTION_SEMANTIC_CACHE,
@@ -328,6 +337,7 @@ class QdrantVectorStoreManager(VectorStoreManager):
                 "timestamp": payload.get("timestamp"),
                 "score": similarity_score,
             }
+
             return CacheEntry.from_dict(data)
         except Exception as e:
             logger.error(f"Failed to search cache: {e}")
