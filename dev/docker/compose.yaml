@@ -7,7 +7,7 @@ services:
     container_name: db
     env_file: ../generated/db.env
     ports:
-      - "5432:5432"
+      - "5433:5432"
 
 configs:
   postgresql_conf:
