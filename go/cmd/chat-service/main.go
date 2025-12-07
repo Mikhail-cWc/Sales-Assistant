@@ -28,6 +28,7 @@ type Config struct {
 		Port           int    `yaml:"port"`
 		User           string `yaml:"user"`
 		Password       string `yaml:"password"`
+		PasswordFile   string `yaml:"password_file"`
 		Name           string `yaml:"name"`
 		SSLMode        string `yaml:"ssl_mode"`
 		MigrationsPath string `yaml:"migrations_path"`
@@ -52,6 +53,7 @@ func loadConfig(path string) (*Config, error) {
 func main() {
 	logger, _ := zap.NewProduction()
 	defer logger.Sync()
+	zap.ReplaceGlobals(logger)
 
 	rootCmd := &cobra.Command{
 		Use:   "chat-service",
@@ -68,14 +70,7 @@ func main() {
 }
 
 func run(cmd *cobra.Command, args []string) error {
-	logger, err := zap.NewProduction()
-	if err != nil {
-		return fmt.Errorf("create logger: %w", err)
-	}
-	defer logger.Sync()
-
-	sugaredLogger := logger.Sugar()
-
+	sugaredLogger := zap.S()
 	configPath, err := cmd.Flags().GetString("config")
 	if err != nil {
 		return fmt.Errorf("get config flag: %w", err)
@@ -97,10 +92,14 @@ func run(cmd *cobra.Command, args []string) error {
 	}
 
 	db, err := database.New(dbConfig)
+	sugaredLogger.Infof("err: %v", err)
 	if err != nil {
 		return fmt.Errorf("connect to database: %w", err)
 	}
 	defer db.Close()
+	if err := db.ApplyMigrations(dbConfig.MigrationsPath); err != nil {
+		return fmt.Errorf("apply migrations: %w", err)
+	}
 
 	ragConfig := grpcutil.GRPCConfig{
 		Address: config.RAG.Address,
