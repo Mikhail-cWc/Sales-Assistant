@@ -45,33 +45,42 @@ func (db *DB) CreateDialog(ctx context.Context) (*Dialog, error) {
 }
 
 func (db *DB) ListDialogs(ctx context.Context, pageSize int, pageToken string) ([]*Dialog, string, error) {
+	// Validate page size
+	if pageSize <= 0 {
+		pageSize = 10
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+
+	// Decode page token
 	decodedPageToken, err := decodePageToken(pageToken)
 	if err != nil {
-		return nil, "", err
+		return nil, "", fmt.Errorf("decode page token: %w", err)
 	}
 	pageToken = decodedPageToken.ID
 
-	baseQuery := `
-		SELECT id, created_at, updated_at 
-		FROM dialogs
-		WHERE updated_at < (SELECT updated_at FROM dialogs WHERE id = $1)
-		ORDER BY updated_at DESC
-		LIMIT $2
-	`
-
-	firstPageQuery := `
-		SELECT id, created_at, updated_at 
-		FROM dialogs
-		ORDER BY updated_at DESC
-		LIMIT $1
-	`
-
+	// Build query based on whether we have a page token
 	var rows *sql.Rows
-
 	if pageToken == "" {
-		rows, err = db.QueryContext(ctx, firstPageQuery, pageSize+1)
+		// First page query
+		query := `
+			SELECT id, created_at, updated_at 
+			FROM dialogs
+			ORDER BY updated_at DESC
+			LIMIT $1
+		`
+		rows, err = db.QueryContext(ctx, query, pageSize+1)
 	} else {
-		rows, err = db.QueryContext(ctx, baseQuery, pageToken, pageSize+1)
+		// Subsequent pages query
+		query := `
+			SELECT id, created_at, updated_at 
+			FROM dialogs
+			WHERE updated_at < (SELECT updated_at FROM dialogs WHERE id = $1 LIMIT 1)
+			ORDER BY updated_at DESC
+			LIMIT $2
+		`
+		rows, err = db.QueryContext(ctx, query, pageToken, pageSize+1)
 	}
 
 	if err != nil {
@@ -79,6 +88,7 @@ func (db *DB) ListDialogs(ctx context.Context, pageSize int, pageToken string) (
 	}
 	defer rows.Close()
 
+	// Process rows
 	dialogs := make([]*Dialog, 0, pageSize+1)
 	var lastID string
 
@@ -91,12 +101,19 @@ func (db *DB) ListDialogs(ctx context.Context, pageSize int, pageToken string) (
 		lastID = d.ID
 	}
 
+	// Check for errors during iteration
+	if err = rows.Err(); err != nil {
+		return nil, "", fmt.Errorf("iterate dialogs: %w", err)
+	}
+
+	// Handle pagination
 	var nextPageToken string
 	if len(dialogs) == pageSize+1 {
+		// Remove the extra dialog we fetched for pagination
 		dialogs = dialogs[:pageSize]
 		nextPageToken, err = encodePageToken(PageToken{ID: lastID})
 		if err != nil {
-			return nil, "", err
+			return nil, "", fmt.Errorf("encode page token: %w", err)
 		}
 	}
 
