@@ -101,6 +101,14 @@ func run(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("apply migrations: %w", err)
 	}
 
+	if config.Database.MigrationsPath != "" {
+		sugaredLogger.Info("Applying database migrations", zap.String("path", config.Database.MigrationsPath))
+		if err := db.ApplyMigrations(config.Database.MigrationsPath); err != nil {
+			return fmt.Errorf("apply migrations: %w", err)
+		}
+		sugaredLogger.Info("Database migrations applied successfully")
+	}
+
 	ragConfig := grpcutil.GRPCConfig{
 		Address: config.RAG.Address,
 	}
