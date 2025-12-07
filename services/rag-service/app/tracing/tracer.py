@@ -17,7 +17,7 @@ _current_span: contextvars.ContextVar[Optional["Span"]] = contextvars.ContextVar
     "_current_span", default=None
 )
 
-# Максимальный размер строковых значений для атрибутов
+
 _MAX_ATTRIBUTE_SIZE = 10000
 
 
@@ -51,9 +51,6 @@ def _get_current_metadata(observation: Any) -> dict[str, Any]:
 
 
 class Tracer:
-    """
-    Tracer для создания и управления traces в Langfuse.
-    """
 
     def __init__(
         self,

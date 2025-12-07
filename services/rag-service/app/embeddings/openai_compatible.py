@@ -12,11 +12,6 @@ logger = logging.getLogger(__name__)
 
 
 class OpenAICompatibleEmbeddings(BaseEmbeddings):
-    """
-    Реализация BaseEmbeddings для OpenAI-совместимых API (OpenRouter, OpenAI и др.).
-
-    Поддерживает векторизацию документов и запросов через стандартный OpenAI Embeddings API.
-    """
 
     def __init__(
         self,
@@ -61,24 +56,12 @@ class OpenAICompatibleEmbeddings(BaseEmbeddings):
         )
 
     def _headers(self) -> dict[str, str]:
-        """
-        Возвращает заголовки для HTTP запросов.
-
-        :returns: Словарь с заголовками авторизации и типа контента
-        """
         return {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
 
     def _make_request(self, payload: dict[str, Any]) -> requests.Response:
-        """
-        Выполняет HTTP запрос к API с обработкой ошибок и retry логикой.
-
-        :param payload: Данные для отправки
-        :returns: Response объект
-        :raises RequestException: При ошибках запроса
-        """
         last_exception = None
 
         for attempt in range(1, self.max_retries + 1):
@@ -181,7 +164,7 @@ class OpenAICompatibleEmbeddings(BaseEmbeddings):
                 )
 
                 logger.info(
-                    f"Successfully embedded {len(embeddings)} documents. Response: {data["usage"]}"
+                    f"Successfully embedded {len(embeddings)} documents. Response: {data['usage']}"
                 )
                 return embeddings
 

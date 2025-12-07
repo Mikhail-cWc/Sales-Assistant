@@ -36,6 +36,9 @@ class TracingInterceptor(grpc.ServerInterceptor):
         """
         handler = continuation(handler_call_details)
 
+        if handler is None:
+            return None
+
         if not handler.request_streaming and not handler.response_streaming:
             # Unary-Unary
             return self._wrap_unary_unary(handler, handler_call_details)
@@ -96,7 +99,6 @@ class TracingInterceptor(grpc.ServerInterceptor):
                         trace.set_attribute("grpc_status_code", status_code.name)
                     raise
                 finally:
-                    # Принудительно отправляем трейс в Langfuse
                     self.tracer.flush()
 
         return grpc.unary_unary_rpc_method_handler(
@@ -123,7 +125,6 @@ class TracingInterceptor(grpc.ServerInterceptor):
                 },
             ) as trace:
                 try:
-                    # Логируем метаданные запроса
                     if hasattr(request, "query"):
                         trace.set_attribute("input", request.query)
                     if hasattr(request, "top_k"):
@@ -156,7 +157,6 @@ class TracingInterceptor(grpc.ServerInterceptor):
                         trace.set_attribute("grpc_status_code", status_code.name)
                     raise
                 finally:
-                    # Принудительно отправляем трейс в Langfuse
                     self.tracer.flush()
 
         return grpc.unary_stream_rpc_method_handler(
@@ -209,7 +209,6 @@ class TracingInterceptor(grpc.ServerInterceptor):
                         trace.set_attribute("grpc_status_code", status_code.name)
                     raise
                 finally:
-                    # Принудительно отправляем трейс в Langfuse
                     self.tracer.flush()
 
         return grpc.stream_unary_rpc_method_handler(
@@ -266,7 +265,6 @@ class TracingInterceptor(grpc.ServerInterceptor):
                         trace.set_attribute("grpc_status_code", status_code.name)
                     raise
                 finally:
-                    # Принудительно отправляем трейс в Langfuse
                     self.tracer.flush()
 
         return grpc.stream_stream_rpc_method_handler(

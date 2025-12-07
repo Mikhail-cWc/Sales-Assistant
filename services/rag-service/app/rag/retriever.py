@@ -118,7 +118,6 @@ class DocumentRetriever:
         seen_urls = set()
 
         for doc in documents:
-            # Если documents содержит кортежи (Document, score), извлекаем Document
             if isinstance(doc, tuple):
                 doc = doc[0]
 
