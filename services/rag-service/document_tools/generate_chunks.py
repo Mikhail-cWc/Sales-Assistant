@@ -133,7 +133,66 @@ def force_token_split(text, max_tokens):
     return parts
 
 
-def build_final_chunks(section_chunks, max_tokens):
+def merge_small_chunks(chunks, min_chunk_size, max_tokens):
+    if not chunks:
+        return chunks
+
+    merged = []
+    i = 0
+
+    while i < len(chunks):
+        current = chunks[i]
+        current_tokens = count_tokens(current["text"])
+
+        if current_tokens >= min_chunk_size:
+            merged.append(current)
+            i += 1
+            continue
+
+        if merged:
+            prev = merged[-1]
+            combined_text = prev["text"] + "\n\n" + current["text"]
+            combined_tokens = count_tokens(combined_text)
+
+            # Если склеенный чанк не превышает max_tokens, склеиваем
+            if combined_tokens <= max_tokens:
+                # Обновляем предыдущий чанк
+                merged[-1] = {
+                    **prev,
+                    "text": combined_text,
+                    "tags": list(set(prev["tags"]) | set(current["tags"])),
+                    "links": prev["links"] + current["links"],
+                }
+                i += 1
+                continue
+
+        # Пытаемся склеить со следующим чанком
+        if i + 1 < len(chunks):
+            next_chunk = chunks[i + 1]
+            combined_text = current["text"] + "\n\n" + next_chunk["text"]
+            combined_tokens = count_tokens(combined_text)
+
+            # Если склеенный чанк не превышает max_tokens, склеиваем
+            if combined_tokens <= max_tokens:
+                merged.append(
+                    {
+                        **current,
+                        "text": combined_text,
+                        "tags": list(set(current["tags"]) | set(next_chunk["tags"])),
+                        "links": current["links"] + next_chunk["links"],
+                    }
+                )
+                i += 2  # Пропускаем следующий чанк, так как он уже склеен
+                continue
+
+        # Не удалось склеить - оставляем как есть
+        merged.append(current)
+        i += 1
+
+    return merged
+
+
+def build_final_chunks(section_chunks, max_tokens, min_chunk_size=250):
     final_chunks = []
     chunk_counter = 0
 
@@ -160,5 +219,10 @@ def build_final_chunks(section_chunks, max_tokens):
                 }
             )
             chunk_counter += 1
+
+    final_chunks = merge_small_chunks(final_chunks, min_chunk_size, max_tokens)
+
+    for idx, chunk in enumerate(final_chunks):
+        chunk["chunk_index"] = idx
 
     return final_chunks
