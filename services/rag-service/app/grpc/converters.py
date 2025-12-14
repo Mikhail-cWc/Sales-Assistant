@@ -1,8 +1,4 @@
 from datetime import datetime
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from google.protobuf.timestamp_pb2 import Timestamp
 
 from api.gen.py.assistant.v1.message import message_pb2
 from api.gen.py.assistant.v1.rag import rag_pb2, rag_service_pb2

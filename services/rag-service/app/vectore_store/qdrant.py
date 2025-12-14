@@ -5,7 +5,7 @@ from typing import Any, Optional
 
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
-from qdrant_client import QdrantClient
+from qdrant_client import AsyncQdrantClient, QdrantClient
 from qdrant_client.models import (
     Distance,
     FieldCondition,
@@ -26,7 +26,7 @@ class QdrantVectorStoreManager(VectorStoreManager):
     """
     Реализация VectorStoreManager для Qdrant.
 
-    Работает напрямую с QdrantClient без промежуточных обёрток.
+    Работает напрямую с QdrantClient
     """
 
     def __init__(
@@ -41,6 +41,7 @@ class QdrantVectorStoreManager(VectorStoreManager):
 
         try:
             self.client = QdrantClient(url=qdrant_url)
+            self.async_client = AsyncQdrantClient(url=qdrant_url)
             logger.info(f"Connected to Qdrant at {qdrant_url}")
         except Exception as e:
             logger.error(f"Failed to connect to Qdrant: {e}")
@@ -73,7 +74,71 @@ class QdrantVectorStoreManager(VectorStoreManager):
             logger.error(f"Failed to ensure collections: {e}")
             raise
 
-    def add_documents(
+    async def clear_cache(self) -> None:
+        try:
+            await self.async_client.delete_collection(self.COLLECTION_SEMANTIC_CACHE)
+            logger.info(f"Deleted collection '{self.COLLECTION_SEMANTIC_CACHE}'")
+            self._ensure_collections()
+        except Exception as e:
+            logger.error(f"Failed to clear cache: {e}")
+            raise
+
+    def _build_filter(self, filter_dict: Optional[dict[str, Any]]) -> Optional[Filter]:
+        if not filter_dict:
+            return None
+
+        conditions = []
+        for key, value in filter_dict.items():
+            conditions.append(
+                FieldCondition(
+                    key=key,
+                    match=MatchValue(value=value),
+                )
+            )
+
+        if len(conditions) == 1:
+            return Filter(must=conditions)
+        elif len(conditions) > 1:
+            return Filter(must=conditions)
+        else:
+            return None
+
+    async def search_by_vector(
+        self,
+        query_vector: list[float],
+        k: int = 5,
+        filter: Optional[dict[str, Any]] = None,
+        return_scores: bool = False,
+    ) -> list[Document]:
+        try:
+            qdrant_filter = self._build_filter(filter)
+
+            search_result = await self.async_client.search(
+                collection_name=self.COLLECTION_DOCUMENTS,
+                query_vector=query_vector,
+                limit=k,
+                query_filter=qdrant_filter,
+                with_payload=True,
+                with_vectors=False,
+            )
+
+            documents = []
+            for result in search_result:
+                payload = result.payload.copy()
+                page_content = payload.pop("page_content", "")
+                score = result.score
+                doc = Document(page_content=page_content, metadata=payload)
+                documents.append((doc, score))
+
+            if return_scores:
+                return documents
+            else:
+                return [doc for doc, _ in documents]
+        except Exception as e:
+            logger.error(f"Failed to search documents by vector: {e}")
+            raise
+
+    async def add_documents(
         self,
         documents: list[Document],
         embeddings: Embeddings,
@@ -116,11 +181,14 @@ class QdrantVectorStoreManager(VectorStoreManager):
                 enriched_doc = Document(page_content=doc.page_content, metadata=doc_metadata)
                 enriched_docs.append(enriched_doc)
 
+            texts = [doc.page_content for doc in enriched_docs]
+            embeddings_list = await embeddings.embed_documents(texts)
+
             points = []
             returned_ids = []
 
             for i, doc in enumerate(enriched_docs):
-                embedding = embeddings.embed_query(doc.page_content)
+                embedding = embeddings_list[i]
 
                 point_id = custom_ids[i] if custom_ids[i] else str(uuid.uuid4())
                 returned_ids.append(point_id)
@@ -147,7 +215,7 @@ class QdrantVectorStoreManager(VectorStoreManager):
                 )
                 points.append(point)
 
-            self.client.upsert(
+            await self.async_client.upsert(
                 collection_name=self.COLLECTION_DOCUMENTS,
                 points=points,
             )
@@ -157,7 +225,7 @@ class QdrantVectorStoreManager(VectorStoreManager):
             if points:
                 sample_id = points[0].id
                 try:
-                    result = self.client.retrieve(
+                    result = await self.async_client.retrieve(
                         collection_name=self.COLLECTION_DOCUMENTS,
                         ids=[sample_id],
                         with_payload=True,
@@ -177,68 +245,7 @@ class QdrantVectorStoreManager(VectorStoreManager):
             logger.error(f"Failed to add documents: {e}")
             raise
 
-    def _build_filter(self, filter_dict: Optional[dict[str, Any]]) -> Optional[Filter]:
-        """
-        Преобразует словарь фильтров в объект Filter для Qdrant.
-
-        :param filter_dict: Словарь с условиями фильтрации (например, {"source": "manual.pdf"})
-        :returns: Объект Filter или None
-        """
-        if not filter_dict:
-            return None
-
-        conditions = []
-        for key, value in filter_dict.items():
-            conditions.append(
-                FieldCondition(
-                    key=key,
-                    match=MatchValue(value=value),
-                )
-            )
-
-        if len(conditions) == 1:
-            return Filter(must=conditions)
-        elif len(conditions) > 1:
-            return Filter(must=conditions)
-        else:
-            return None
-
-    def search_by_vector(
-        self,
-        query_vector: list[float],
-        k: int = 5,
-        filter: Optional[dict[str, Any]] = None,
-        return_scores: bool = False,
-    ) -> list[Document]:
-        try:
-            qdrant_filter = self._build_filter(filter)
-
-            search_result = self.client.search(
-                collection_name=self.COLLECTION_DOCUMENTS,
-                query_vector=query_vector,
-                limit=k,
-                query_filter=qdrant_filter,
-                with_payload=True,
-                with_vectors=False,
-            )
-
-            documents = []
-            for result in search_result:
-                payload = result.payload.copy()
-                page_content = payload.pop("page_content", "")
-                score = result.score
-                doc = Document(page_content=page_content, metadata=payload)
-                documents.append((doc, score))
-
-            if return_scores:
-                return documents
-            else:
-                return [doc for doc, _ in documents]
-        except Exception as e:
-            logger.error(f"Failed to search documents by vector: {e}")
-            raise
-
-    def add_to_cache(
+    async def add_to_cache(
         self,
         embeddings: Embeddings,
         entry: CacheEntry | None = None,
@@ -246,7 +253,6 @@ class QdrantVectorStoreManager(VectorStoreManager):
         response: str | None = None,
         timestamp: Optional[datetime] = None,
     ) -> str:
-
         if entry is not None:
             cache_entry = entry
         else:
@@ -263,7 +269,7 @@ class QdrantVectorStoreManager(VectorStoreManager):
             )
 
         try:
-            query_embedding = embeddings.embed_query(cache_entry.query_text)
+            query_embedding = await embeddings.embed_query(cache_entry.query_text)
 
             entry_id = str(uuid.uuid4())
             try:
@@ -276,7 +282,7 @@ class QdrantVectorStoreManager(VectorStoreManager):
                 "query_text": cache_entry.query_text,
                 "response": cache_entry.response,
                 "timestamp": cache_entry.timestamp.isoformat(),
-                "page_content": cache_entry.query_text,  # Для совместимости
+                "page_content": cache_entry.query_text,
             }
 
             point = PointStruct(
@@ -285,7 +291,7 @@ class QdrantVectorStoreManager(VectorStoreManager):
                 payload=payload,
             )
 
-            self.client.upsert(
+            await self.async_client.upsert(
                 collection_name=self.COLLECTION_SEMANTIC_CACHE,
                 points=[point],
             )
@@ -298,7 +304,7 @@ class QdrantVectorStoreManager(VectorStoreManager):
             logger.error(f"Failed to add to cache: {e}")
             raise
 
-    def search_cache(
+    async def search_cache(
         self,
         embeddings: Embeddings,
         query: str,
@@ -306,9 +312,9 @@ class QdrantVectorStoreManager(VectorStoreManager):
         score_threshold: Optional[float] = None,
     ) -> Optional[CacheEntry]:
         try:
-            query_embedding = embeddings.embed_query(query)
+            query_embedding = await embeddings.embed_query(query)
 
-            search_results: list[ScoredPoint] = self.client.search(
+            search_results: list[ScoredPoint] = await self.async_client.search(
                 collection_name=self.COLLECTION_SEMANTIC_CACHE,
                 query_vector=query_embedding,
                 limit=k,
@@ -342,12 +348,3 @@ class QdrantVectorStoreManager(VectorStoreManager):
         except Exception as e:
             logger.error(f"Failed to search cache: {e}")
             return None
-
-    def clear_cache(self) -> None:
-        try:
-            self.client.delete_collection(self.COLLECTION_SEMANTIC_CACHE)
-            logger.info(f"Deleted collection '{self.COLLECTION_SEMANTIC_CACHE}'")
-            self._ensure_collections()
-        except Exception as e:
-            logger.error(f"Failed to clear cache: {e}")
-            raise

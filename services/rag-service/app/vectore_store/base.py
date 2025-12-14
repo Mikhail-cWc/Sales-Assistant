@@ -28,7 +28,7 @@ class VectorStoreManager(ABC):
         pass
 
     @abstractmethod
-    def add_documents(
+    async def add_documents(
         self,
         documents: list[Document],
         embeddings: Embeddings,
@@ -37,7 +37,7 @@ class VectorStoreManager(ABC):
         metadata: Optional[dict[str, Any]] = None,
     ) -> list[str]:
         """
-        Добавляет документы в коллекцию documents.
+        Асинхронное добавление документов в коллекцию documents.
 
         Документы должны содержать в метаданных следующую структуру чанка:
         - id: Уникальный идентификатор чанка (str)
@@ -63,7 +63,7 @@ class VectorStoreManager(ABC):
         pass
 
     @abstractmethod
-    def search_by_vector(
+    async def search_by_vector(
         self,
         query_vector: list[float],
         k: int = 5,
@@ -71,7 +71,7 @@ class VectorStoreManager(ABC):
         return_scores: bool = False,
     ) -> list[Document]:
         """
-        Поиск похожих документов по готовому вектору запроса.
+        Асинхронный поиск похожих документов по готовому вектору запроса.
 
         :param query_vector: Готовый вектор эмбеддинга запроса
         :param k: Количество результатов
@@ -82,7 +82,7 @@ class VectorStoreManager(ABC):
         pass
 
     @abstractmethod
-    def add_to_cache(
+    async def add_to_cache(
         self,
         embeddings: Embeddings,
         entry: CacheEntry | None = None,
@@ -91,7 +91,7 @@ class VectorStoreManager(ABC):
         timestamp: Optional[datetime] = None,
     ) -> str:
         """
-        Добавляет запись в semantic_cache.
+        Асинхронное добавление записи в semantic_cache.
 
         :param embeddings: Объект Embeddings для создания эмбеддинга запроса
         :param entry: Объект CacheEntry (приоритет над отдельными параметрами)
@@ -108,7 +108,7 @@ class VectorStoreManager(ABC):
         pass
 
     @abstractmethod
-    def search_cache(
+    async def search_cache(
         self,
         embeddings: Embeddings,
         query: str,
@@ -116,7 +116,7 @@ class VectorStoreManager(ABC):
         score_threshold: Optional[float] = None,
     ) -> Optional[CacheEntry]:
         """
-        Ищет в semantic_cache похожий запрос.
+        Асинхронный поиск в semantic_cache похожего запроса.
 
         :param embeddings: Объект Embeddings для создания эмбеддинга запроса
         :param query: Поисковый запрос
@@ -131,8 +131,8 @@ class VectorStoreManager(ABC):
         pass
 
     @abstractmethod
-    def clear_cache(self) -> None:
+    async def clear_cache(self) -> None:
         """
-        Очищает semantic_cache.
+        Асинхронно очищает semantic_cache.
         """
         pass

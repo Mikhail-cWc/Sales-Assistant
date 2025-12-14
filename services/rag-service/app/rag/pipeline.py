@@ -1,7 +1,6 @@
 import logging
 import time
-from contextlib import contextmanager
-from typing import Generator, Optional, Tuple
+from typing import AsyncGenerator, Optional, Tuple
 
 from langchain_core.embeddings import Embeddings
 
@@ -130,13 +129,13 @@ class RAGPipeline:
         # )
         # logger.debug(f"Cached response for query: {query[:50]}...")
 
-    def generate_answer(
+    async def generate_answer(
         self,
         request: RAGRequest,
         config: Optional[GenerationConfig] = None,
     ) -> RAGResponse:
         """
-        Генерирует ответ на запрос синхронно.
+        Генерирует ответ на запрос асинхронно.
 
         :param request: RAG запрос
         :param config: Конфигурация генерации LLM
@@ -175,10 +174,9 @@ class RAGPipeline:
                 "session_history_count": history_count,
             }
 
-            # Добавляем краткую информацию о истории в трейсинг
             if session_history:
                 history_summary = []
-                for msg in session_history[-5:]:  # Последние 5 сообщений для краткости
+                for msg in session_history[-5:]:
                     role_short = msg.role.value[:1].upper()
                     content_preview = (
                         msg.content[:50] + "..." if len(msg.content) > 50 else msg.content
@@ -229,15 +227,15 @@ class RAGPipeline:
             logger.error(f"Failed to generate answer: {e}")
             raise
 
-    def generate_answer_stream(
+    async def generate_answer_stream(
         self,
         request: RAGRequest,
         config: Optional[GenerationConfig] = None,
-    ) -> Tuple[Generator[str, None, None], RAGResponse]:
+    ) -> Tuple[AsyncGenerator[str, None], RAGResponse]:
         """
-        Генерирует ответ на запрос со стримингом.
+        Генерирует ответ на запрос со стримингом асинхронно.
 
-        Возвращает кортеж: (генератор чанков, финальный RAGResponse).
+        Возвращает кортеж: (async генератор чанков, финальный RAGResponse).
 
         :param request: RAG запрос
         :param config: Конфигурация генерации LLM
@@ -253,15 +251,15 @@ class RAGPipeline:
         # Проверка кэша (TODO: реализовать для будущей поддержки)
         cached_response = self._check_cache(query, user_id, session_id)
         if cached_response:
-            # Если есть кэш, стримим его по частям
-            def cached_stream():
+
+            async def cached_stream():
                 chunk_size = 100
                 for i in range(0, len(cached_response), chunk_size):
                     yield cached_response[i : i + chunk_size]
 
             return cached_stream(), RAGResponse(content=cached_response, sources=[])
 
-        documents = self.retriever.retrieve(query, top_k=top_k)
+        documents = await self.retriever.retrieve(query, top_k=top_k)
 
         source_urls = DocumentRetriever.extract_source_urls(documents)
 
@@ -297,10 +295,10 @@ class RAGPipeline:
         )
         span = span_context.__enter__()
 
-        def stream_generator():
+        async def stream_generator():
             nonlocal full_content, chunk_count, first_token_time
             try:
-                for chunk in self.llm.generate_stream(prompt, config=config):
+                async for chunk in self.llm.generate_stream(prompt, config=config):
                     if chunk_count == 0 and first_token_time is None:
                         first_token_time = time.time()
                         ttft_ms = (first_token_time - start_time) * 1000

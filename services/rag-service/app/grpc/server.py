@@ -1,7 +1,6 @@
 import logging
-from concurrent import futures
 
-import grpc
+import grpc.aio
 
 from api.gen.py.assistant.v1.rag import rag_service_pb2_grpc
 
@@ -16,7 +15,7 @@ from .rag_service import RAGServiceServicer
 logger = logging.getLogger(__name__)
 
 
-def create_grpc_server(config: Config) -> grpc.Server:
+async def create_grpc_server(config: Config) -> grpc.aio.Server:
     logger.info("Initializing dependencies...")
 
     tracer = None
@@ -66,29 +65,29 @@ def create_grpc_server(config: Config) -> grpc.Server:
         cache_threshold=config.rag.cache_threshold,
     )
 
-    server = grpc.server(futures.ThreadPoolExecutor(max_workers=config.grpc.max_workers))
+    server = grpc.aio.server()
 
-    rag_service = RAGServiceServicer(rag_pipeline, tracer=tracer)
+    rag_service = RAGServiceServicer(rag_pipeline)
     rag_service_pb2_grpc.add_RAGServiceServicer_to_server(rag_service, server)
 
     logger.info("gRPC server created and configured")
     return server
 
 
-def start_grpc_server(config: Config) -> None:
-    server = create_grpc_server(config)
+async def start_grpc_server(config: Config) -> None:
+    server = await create_grpc_server(config)
 
     listen_addr = f"[::]:{config.grpc.port}"
     server.add_insecure_port(listen_addr)
-    server.start()
+    await server.start()
 
     logger.info(f"gRPC server started on {listen_addr}")
 
     try:
-        server.wait_for_termination()
+        await server.wait_for_termination()
     except KeyboardInterrupt:
         logger.info("Shutting down gRPC server...")
-        server.stop(grace=5)
+        await server.stop(grace=5)
 
         tracer = get_global_tracer()
         if tracer:

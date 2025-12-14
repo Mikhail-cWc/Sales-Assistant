@@ -25,8 +25,6 @@ class DocumentRetriever:
         default_top_k: int = 5,
     ):
         """
-        Инициализация DocumentRetriever.
-
         :param vector_store: Менеджер векторного хранилища
         :param embeddings: Объект Embeddings для создания эмбеддингов
         :param default_top_k: Количество документов для поиска по умолчанию
@@ -37,7 +35,7 @@ class DocumentRetriever:
 
         logger.info(f"Initialized DocumentRetriever with default_top_k={default_top_k}")
 
-    def retrieve(
+    async def retrieve(
         self,
         query: str,
         top_k: Optional[int] = None,
@@ -45,7 +43,7 @@ class DocumentRetriever:
         return_scores: bool = True,
     ) -> list[Document]:
         """
-        Ищет релевантные документы в векторной БД.
+        Ищет релевантные документы в векторной БД асинхронно.
 
         Создает структуру трейсов:
         - span: retriever (родительский)
@@ -84,7 +82,7 @@ class DocumentRetriever:
                     input=query,
                     metadata={"query_length": len(query)},
                 ) as embed_span:
-                    query_embedding = self.embeddings.embed_query(query)
+                    query_embedding = await self.embeddings.embed_query(query)
                     embed_span.set_attributes(
                         {
                             "vector_size": len(query_embedding),
@@ -102,7 +100,7 @@ class DocumentRetriever:
                         "has_filter": filter is not None,
                     },
                 ) as search_span:
-                    documents = self.vector_store.search_by_vector(
+                    documents = await self.vector_store.search_by_vector(
                         query_vector=query_embedding,
                         k=top_k,
                         filter=filter,
