@@ -82,3 +82,33 @@ def build_rag_prompt(
     ]
 
     return "".join(prompt_parts)
+
+
+def build_rag_messages(
+    query: str,
+    documents: list[Document],
+    messages: Optional[list[Message]] = None,
+) -> list[Message]:
+    chat_messages = []
+
+    context_parts = []
+    if documents:
+        context_parts.append("=== КОНТЕКСТ ИЗ ДОКУМЕНТОВ ===\n")
+        for i, doc in enumerate(documents):
+            context_parts.append(format_document(doc, i))
+            context_parts.append("")
+        context_parts.append("=== КОНЕЦ КОНТЕКСТА ===\n")
+    else:
+        context_parts.append("Контекст не найден.\n")
+
+    system_content = SYSTEM_PROMPT + "\n\n" + "".join(context_parts)
+    chat_messages.append(Message(role=MessageRole.SYSTEM, content=system_content))
+
+    if messages:
+        for msg in messages:
+            if msg.role != MessageRole.SYSTEM:
+                chat_messages.append(msg)
+
+    chat_messages.append(Message(role=MessageRole.USER, content=query))
+
+    return chat_messages
