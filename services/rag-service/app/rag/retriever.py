@@ -22,7 +22,7 @@ class DocumentRetriever:
         self,
         vector_store: VectorStoreManager,
         embeddings: Embeddings,
-        default_top_k: int = 5,
+        default_top_k: int = 7,
     ):
         """
         :param vector_store: Менеджер векторного хранилища

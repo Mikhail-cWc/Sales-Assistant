@@ -9,7 +9,7 @@ from ..models.llm import GenerationConfig
 from ..models.rag import RAGRequest, RAGResponse
 from ..tracing import get_current_span, get_current_trace
 from ..vectore_store.base import VectorStoreManager
-from .prompts import build_rag_prompt
+from .prompts import build_rag_messages, build_rag_prompt
 from .retriever import DocumentRetriever
 
 logger = logging.getLogger(__name__)
@@ -153,13 +153,13 @@ class RAGPipeline:
         if cached_response:
             return RAGResponse(content=cached_response, sources=[])
 
-        documents = self.retriever.retrieve(query, top_k=top_k)
+        documents = await self.retriever.retrieve(query, top_k=top_k)
 
         # История сессии для промпта и трейсинга
         session_history = request.context if request.context else []
         history_count = len(session_history)
 
-        prompt = build_rag_prompt(
+        chat_messages = build_rag_messages(
             query=query,
             documents=documents,
             messages=session_history if session_history else None,
@@ -169,9 +169,9 @@ class RAGPipeline:
 
         try:
             generation_metadata = {
-                "prompt_length": len(prompt),
                 "documents_count": len(documents),
                 "session_history_count": history_count,
+                "messages_count": len(chat_messages),
             }
 
             if session_history:
@@ -187,11 +187,11 @@ class RAGPipeline:
             with trace.start_span(
                 name="rag.generation",
                 as_type="generation",
-                input=prompt[:200],
+                input=query[:200],
                 model=self.llm.get_model_name(),
                 metadata=generation_metadata,
             ) as span:
-                llm_response = self.llm.generate(prompt, config=config)
+                llm_response = await self.llm.chat(chat_messages, config=config)
 
                 source_urls = DocumentRetriever.extract_source_urls(documents)
 
@@ -266,7 +266,8 @@ class RAGPipeline:
         session_history = request.context if request.context else []
         history_count = len(session_history)
 
-        prompt = build_rag_prompt(
+        # Используем Chat API вместо одного большого промпта
+        chat_messages = build_rag_messages(
             query=query,
             documents=documents,
             messages=session_history if session_history else None,
@@ -280,16 +281,16 @@ class RAGPipeline:
         first_token_time = None
 
         generation_metadata = {
-            "prompt_length": len(prompt),
             "documents_count": len(documents),
             "streaming": True,
             "session_history_count": history_count,
+            "messages_count": len(chat_messages),
         }
 
         span_context = trace.start_span(
             name="rag.generation",
             as_type="generation",
-            input=prompt,
+            input=query,
             model=self.llm.get_model_name(),
             metadata=generation_metadata,
         )
@@ -298,7 +299,7 @@ class RAGPipeline:
         async def stream_generator():
             nonlocal full_content, chunk_count, first_token_time
             try:
-                async for chunk in self.llm.generate_stream(prompt, config=config):
+                async for chunk in self.llm.chat_stream(chat_messages, config=config):
                     if chunk_count == 0 and first_token_time is None:
                         first_token_time = time.time()
                         ttft_ms = (first_token_time - start_time) * 1000
