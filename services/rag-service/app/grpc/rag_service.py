@@ -1,7 +1,9 @@
 import logging
-from typing import Iterator, Optional
+from contextlib import contextmanager
+from typing import AsyncIterator, Optional
 
 import grpc
+import grpc.aio
 from langfuse import propagate_attributes
 
 from api.gen.py.assistant.v1.rag import rag_service_pb2, rag_service_pb2_grpc
@@ -11,37 +13,64 @@ from ..tracing import get_global_tracer
 from .converters import proto_to_rag_request, rag_response_to_proto
 
 logger = logging.getLogger(__name__)
+# Logger для подавления ошибок OpenTelemetry context при закрытии async генераторов
+_otel_context_logger = logging.getLogger("opentelemetry.context")
+
+
+@contextmanager
+def safe_propagate_attributes(user_id: Optional[str] = None, session_id: Optional[str] = None):
+    """
+    Безопасный контекстный менеджер для propagate_attributes.
+
+    Подавляет ошибки OpenTelemetry context, которые возникают при закрытии
+    async генераторов в concurrent контекстах. Это не влияет на функциональность.
+
+    :param user_id: ID пользователя для propagation
+    :param session_id: ID сессии для propagation
+    """
+    ctx = propagate_attributes(user_id=user_id, session_id=session_id)
+    try:
+        yield ctx.__enter__()
+    finally:
+        # Временно подавляем логирование ошибок OpenTelemetry context
+        # при попытке детача контекста из другого async контекста
+        original_level = _otel_context_logger.level
+        original_disabled = _otel_context_logger.disabled
+        _otel_context_logger.setLevel(logging.CRITICAL)
+        _otel_context_logger.disabled = True
+        try:
+            ctx.__exit__(None, None, None)
+        except ValueError:
+            # Игнорируем ошибку "was created in a different Context"
+            # Это происходит при закрытии async генератора в concurrent контексте
+            # и не влияет на функциональность
+            pass
+        finally:
+            _otel_context_logger.disabled = original_disabled
+            _otel_context_logger.setLevel(original_level)
 
 
 class RAGServiceServicer(rag_service_pb2_grpc.RAGServiceServicer):
     """
     Реализация gRPC сервиса для RAG.
 
-    Обрабатывает запросы GenerateAnswer и возвращает стриминг ответы.
+    Обрабатывает запросы GenerateAnswer и возвращает стриминг ответы асинхронно.
     """
 
-    def __init__(self, rag_pipeline: RAGPipeline, tracer: Optional[object] = None):
-        """
-        Инициализация сервиса.
-
-        :param rag_pipeline: RAG пайплайн для генерации ответов
-        :param tracer: Tracer для трейсинга (опционально, для обратной совместимости)
-        """
+    def __init__(self, rag_pipeline: RAGPipeline):
         self.rag_pipeline = rag_pipeline
-        # tracer параметр оставлен для обратной совместимости, но не используется
-        # используется глобальный tracer через get_global_tracer()
         logger.info("RAGServiceServicer initialized")
 
-    def GenerateAnswer(
+    async def GenerateAnswer(
         self,
         request: rag_service_pb2.GenerateAnswerRequest,
-        context: grpc.ServicerContext,
-    ) -> Iterator[rag_service_pb2.GenerateAnswerResponse]:
+        context: grpc.aio.ServicerContext,
+    ) -> AsyncIterator[rag_service_pb2.GenerateAnswerResponse]:
         """
         Генерирует ответ на запрос пользователя со стримингом.
 
         :param request: gRPC запрос с query, context и top_k
-        :param context: gRPC контекст для управления запросом
+        :param context: gRPC async контекст для управления запросом
         :yields: Стриминг ответы (chunks, complete_answer, metadata)
         """
         try:
@@ -51,7 +80,7 @@ class RAGServiceServicer(rag_service_pb2_grpc.RAGServiceServicer):
             )
             logger.info(log_msg)
 
-            with propagate_attributes(
+            with safe_propagate_attributes(
                 user_id=request.user_id if request.user_id else None,
                 session_id=request.session_id if request.session_id else None,
             ):
@@ -88,27 +117,29 @@ class RAGServiceServicer(rag_service_pb2_grpc.RAGServiceServicer):
                         session_id=request.session_id if request.session_id else None,
                         metadata=trace_metadata,
                     ) as trace:
-                        yield from self._process_request(request, context, trace)
+                        async for response in self._process_request_async(request, context, trace):
+                            yield response
                 else:
-                    yield from self._process_request(request, context, None)
+                    async for response in self._process_request_async(request, context, None):
+                        yield response
 
         except Exception as e:
-            logger.error(f"Error in GenerateAnswer: {e}", exc_info=True)
+            logger.error(f"Error in async GenerateAnswer: {e}", exc_info=True)
             context.set_code(grpc.StatusCode.INTERNAL)
             context.set_details(f"Internal server error: {str(e)}")
             raise
 
-    def _process_request(
+    async def _process_request_async(
         self,
         request: rag_service_pb2.GenerateAnswerRequest,
-        context: grpc.ServicerContext,
+        context: grpc.aio.ServicerContext,
         trace: Optional[object] = None,
-    ) -> Iterator[rag_service_pb2.GenerateAnswerResponse]:
+    ) -> AsyncIterator[rag_service_pb2.GenerateAnswerResponse]:
         """
         Обрабатывает запрос и генерирует ответы.
 
         :param request: gRPC запрос
-        :param context: gRPC контекст
+        :param context: gRPC async контекст
         :param trace: Trace объект для трейсинга (опционально)
         :yields: Стриминг ответы
         """
@@ -117,11 +148,14 @@ class RAGServiceServicer(rag_service_pb2_grpc.RAGServiceServicer):
         if trace:
             trace.set_attribute("input", request.query)
 
-        stream_generator, final_response = self.rag_pipeline.generate_answer_stream(rag_request)
+        stream_generator, final_response = await self.rag_pipeline.generate_answer_stream(
+            rag_request
+        )
 
         full_content = []
         chunk_count = 0
-        for chunk in stream_generator:
+
+        async for chunk in stream_generator:
             full_content.append(chunk)
             chunk_count += 1
             response = rag_service_pb2.GenerateAnswerResponse()
@@ -131,7 +165,6 @@ class RAGServiceServicer(rag_service_pb2_grpc.RAGServiceServicer):
         complete_content = "".join(full_content)
         final_response.content = complete_content
 
-        # Сохраняем в кэш (зарезервировано)
         self.rag_pipeline._save_to_cache(rag_request.query, complete_content)
 
         complete_response = rag_service_pb2.GenerateAnswerResponse()
@@ -148,7 +181,7 @@ class RAGServiceServicer(rag_service_pb2_grpc.RAGServiceServicer):
             trace.set_attribute("sources_count", len(final_response.sources))
             trace.set_status("success")
 
-        logger.info(
-            f"Completed GenerateAnswer: content_length={len(complete_content)}, "
-            f"sources_count={len(final_response.sources)}"
-        )
+            logger.info(
+                f"Completed GenerateAnswer: content_length={len(complete_content)}, "
+                f"sources_count={len(final_response.sources)}"
+            )

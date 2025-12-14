@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Generator
+from typing import AsyncGenerator, Optional
 
 from ..models.llm import GenerationConfig, LLMResponse
 from ..models.message import Message
@@ -9,14 +9,15 @@ class BaseLLM(ABC):
     """
     Абстрактный базовый класс для всех моделей LLM.
     Определяет интерфейс для генерации текста и ведения диалога.
+    Все методы асинхронные.
     """
 
     @abstractmethod
-    def generate(
-        self, prompt: str, config: GenerationConfig | None = None, **kwargs
+    async def generate(
+        self, prompt: str, config: Optional[GenerationConfig] = None, **kwargs
     ) -> LLMResponse:
         """
-        Генерация ответа на одиночный текстовый запрос.
+        Асинхронная генерация ответа на одиночный текстовый запрос.
 
         :param prompt: Текст запроса (инструкции, вопрос и т.д.)
         :param config: Конфигурация генерации (опционально)
@@ -26,28 +27,28 @@ class BaseLLM(ABC):
         pass
 
     @abstractmethod
-    def generate_stream(
-        self, prompt: str, config: GenerationConfig | None = None, **kwargs
-    ) -> Generator[str, None, None]:
+    async def generate_stream(
+        self, prompt: str, config: Optional[GenerationConfig] = None, **kwargs
+    ) -> AsyncGenerator[str, None]:
         """
-        Генерация ответа с потоковой передачей.
+        Асинхронная генерация ответа с потоковой передачей.
 
         :param prompt: Текст запроса (инструкции, вопрос и т.д.)
         :param config: Конфигурация генерации (опционально)
         :param kwargs: Дополнительные параметры для модели (переопределяют config)
-        :returns: Генератор чанков текста
+        :yields: Чанки текста
         """
         pass
 
     @abstractmethod
-    def chat(
+    async def chat(
         self,
         messages: list[Message],
-        config: GenerationConfig | None = None,
+        config: Optional[GenerationConfig] = None,
         **kwargs,
     ) -> LLMResponse:
         """
-        Ведение диалога в формате Chat API.
+        Асинхронное ведение диалога в формате Chat API.
 
         :param messages: История сообщений
         :param config: Конфигурация генерации (опционально)
@@ -57,19 +58,19 @@ class BaseLLM(ABC):
         pass
 
     @abstractmethod
-    def chat_stream(
+    async def chat_stream(
         self,
         messages: list[Message],
-        config: GenerationConfig | None = None,
+        config: Optional[GenerationConfig] = None,
         **kwargs,
-    ) -> Generator[str, None, None]:
+    ) -> AsyncGenerator[str, None]:
         """
-        Ведение диалога в формате Chat API с потоковой передачей.
+        Асинхронное ведение диалога в формате Chat API с потоковой передачей.
 
         :param messages: История сообщений
         :param config: Конфигурация генерации (опционально)
         :param kwargs: Дополнительные параметры (переопределяют config)
-        :returns: Генератор чанков текста
+        :yields: Чанки текста
         """
         pass
 

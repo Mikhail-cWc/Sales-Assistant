@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import sys
 from pathlib import Path
 
@@ -19,6 +21,8 @@ for proto_path in [docker_proto_path, local_proto_path, project_proto_path]:
 from .config import Config
 from .grpc.server import start_grpc_server
 from .logger import setup_logging
+
+logger = logging.getLogger(__name__)
 
 
 def main():
@@ -42,7 +46,8 @@ def main():
     if not config.embeddings.api_key:
         raise ValueError("EMBEDDINGS_API_KEY environment variable is required")
 
-    start_grpc_server(config)
+    logger.info("Starting gRPC server...")
+    asyncio.run(start_grpc_server(config))
 
 
 if __name__ == "__main__":

@@ -4,13 +4,12 @@ import traceback
 from functools import wraps
 from typing import Any, Callable, Optional
 
-from langfuse import Langfuse, LangfuseGeneration, get_client, propagate_attributes
+from langfuse import Langfuse, LangfuseGeneration
 
 from .dummy_tracer import DummySpan, DummyTrace
 
 logger = logging.getLogger(__name__)
 
-# Глобальный tracer instance (устанавливается при инициализации приложения)
 _global_tracer: Optional["Tracer"] = None
 
 # Context variable для хранения текущего trace/span в thread-safe режиме
@@ -33,13 +32,6 @@ def _get_current_metadata(observation: Any) -> dict[str, Any]:
 
 
 def set_global_tracer(tracer: Optional["Tracer"]) -> None:
-    """
-    Устанавливает глобальный tracer instance.
-
-    Должен вызываться один раз при инициализации приложения.
-
-    :param tracer: Tracer instance или None для отключения трейсинга
-    """
     global _global_tracer
     _global_tracer = tracer
     if tracer:
@@ -49,23 +41,10 @@ def set_global_tracer(tracer: Optional["Tracer"]) -> None:
 
 
 def get_global_tracer() -> Optional["Tracer"]:
-    """
-    Получает глобальный tracer instance.
-
-    :returns: Глобальный tracer или None если не установлен
-    """
     return _global_tracer
 
 
 def get_current_trace() -> "Trace | DummyTrace":
-    """
-    Получает текущий trace из контекста.
-
-    Удобная функция для получения trace без необходимости иметь tracer instance.
-    Использует глобальный tracer для доступа к контексту.
-
-    :returns: Текущий trace или DummyTrace если трейсинг отключен или trace не установлен
-    """
     trace = _current_trace.get()
     if trace is None:
         return DummyTrace(name="no-trace")
@@ -73,11 +52,6 @@ def get_current_trace() -> "Trace | DummyTrace":
 
 
 def get_current_span() -> Optional["Span"]:
-    """
-    Получает текущий span из контекста.
-
-    :returns: Текущий span или None если не установлен
-    """
     return _current_span.get()
 
 

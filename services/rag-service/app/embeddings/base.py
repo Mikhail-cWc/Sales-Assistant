@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from typing import List
 
 from langchain_core.embeddings import Embeddings
@@ -9,12 +9,13 @@ class BaseEmbeddings(Embeddings):
     Абстрактный базовый класс для всех моделей эмбеддингов.
     Наследуется от LangChain Embeddings для совместимости.
     Определяет интерфейс для векторизации текста.
+    Все методы асинхронные.
     """
 
     @abstractmethod
-    def embed_documents(self, texts: List[str]) -> List[List[float]]:
+    async def embed_documents(self, texts: List[str]) -> List[List[float]]:
         """
-        Векторизует список документов.
+        Асинхронная векторизация списка документов.
 
         :param texts: Список текстов для векторизации
         :returns: Список векторов эмбеддингов
@@ -22,9 +23,9 @@ class BaseEmbeddings(Embeddings):
         pass
 
     @abstractmethod
-    def embed_query(self, text: str) -> List[float]:
+    async def embed_query(self, text: str) -> List[float]:
         """
-        Векторизует одиночный запрос.
+        Асинхронная векторизация одиночного запроса.
 
         :param text: Текст запроса для векторизации
         :returns: Вектор эмбеддинга
@@ -41,7 +42,7 @@ class BaseEmbeddings(Embeddings):
         pass
 
     @abstractmethod
-    def get_vector_size(self) -> int:
+    async def get_vector_size(self) -> int:
         """
         Возвращает размерность вектора эмбеддингов.
 

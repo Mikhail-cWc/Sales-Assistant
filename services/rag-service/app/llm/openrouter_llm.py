@@ -1,13 +1,11 @@
 import json
 import logging
-from typing import Any, Generator, Optional
+from typing import Any, AsyncGenerator, Optional
 
-import requests
-from requests.exceptions import RequestException, Timeout
+import httpx
 
 from ..models.llm import GenerationConfig, LLMResponse
 from ..models.message import Message
-from ..tracing.cost_calculator import calculate_llm_cost, format_cost_details
 from .base import BaseLLM
 
 logger = logging.getLogger(__name__)
@@ -18,7 +16,6 @@ class OpenRouterLLM(BaseLLM):
     def __init__(
         self,
         api_key: str,
-        proxies: Optional[dict[str, str]] = None,
         model: str = "gpt-4o",
         base_url: str = "https://openrouter.ai/api/v1",
         timeout: int = 60,
@@ -28,7 +25,6 @@ class OpenRouterLLM(BaseLLM):
         Инициализация OpenRouter LLM.
 
         :param api_key: API ключ для доступа к сервису
-        :param proxies: Прокси для HTTP запросов (опционально)
         :param model: Имя модели для использования
         :param base_url: Базовый URL API (по умолчанию OpenRouter)
         :param timeout: Таймаут запросов в секундах
@@ -44,9 +40,11 @@ class OpenRouterLLM(BaseLLM):
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.endpoint = f"{self.base_url}/chat/completions"
-        self.proxies = proxies or {}
         self.timeout = timeout
         self.max_retries = max_retries
+
+        # HTTP client для переиспользования соединений
+        self._client: Optional[httpx.AsyncClient] = None
 
         logger.info(f"Initialized OpenRouterLLM with model={model}, base_url={self.base_url}")
 
@@ -93,44 +91,67 @@ class OpenRouterLLM(BaseLLM):
             logger.error(f"Failed to parse API response: {e}, data: {data}")
             raise ValueError(f"Invalid API response structure: {e}") from e
 
-    def _make_request(self, payload: dict[str, Any], stream: bool = False) -> requests.Response:
+    def _get_client(self) -> httpx.AsyncClient:
+        """
+        Получает или создает HTTP клиент.
+
+        :returns: HTTP клиент
+        """
+        if self._client is None:
+            self._client = httpx.AsyncClient(
+                timeout=self.timeout,
+                limits=httpx.Limits(max_keepalive_connections=20, max_connections=100),
+            )
+        return self._client
+
+    async def _make_request(self, payload: dict[str, Any], stream: bool = False) -> httpx.Response:
+        """
+        Выполняет асинхронный HTTP запрос с повторными попытками.
+
+        :param payload: Данные для отправки
+        :param stream: Использовать ли streaming
+        :returns: HTTP ответ
+        """
+        last_exception = None
+        client = self._get_client()
 
         for attempt in range(1, self.max_retries + 1):
             try:
                 logger.debug(
-                    f"Making request (attempt {attempt}/{self.max_retries}): "
+                    f"Making async request (attempt {attempt}/{self.max_retries}): "
                     f"model={payload.get('model')}, stream={stream}"
                 )
 
-                response = requests.post(
+                response = await client.post(
                     self.endpoint,
                     json=payload,
                     headers=self._headers(),
-                    proxies=self.proxies if self.proxies else None,
                     timeout=self.timeout,
-                    stream=stream,
                 )
 
                 response.raise_for_status()
-
-                if response.encoding is None or response.encoding.lower() != "utf-8":
-                    response.encoding = "utf-8"
                 return response
 
-            except Timeout as e:
+            except httpx.TimeoutException as e:
                 last_exception = e
                 logger.warning(f"Request timeout (attempt {attempt}/{self.max_retries}): {e}")
                 if attempt == self.max_retries:
                     raise
 
-            except RequestException as e:
+            except httpx.HTTPStatusError as e:
                 last_exception = e
                 logger.error(f"Request failed (attempt {attempt}/{self.max_retries}): {e}")
 
-                if hasattr(e, "response") and e.response is not None:
-                    status_code = e.response.status_code
-                    if 400 <= status_code < 500:
-                        raise
+                status_code = e.response.status_code
+                if 400 <= status_code < 500:
+                    raise
+
+                if attempt == self.max_retries:
+                    raise
+
+            except httpx.RequestError as e:
+                last_exception = e
+                logger.error(f"Request error (attempt {attempt}/{self.max_retries}): {e}")
 
                 if attempt == self.max_retries:
                     raise
@@ -140,9 +161,112 @@ class OpenRouterLLM(BaseLLM):
 
         raise RuntimeError("Failed to make request after all retries")
 
-    def generate(
+    async def _make_stream_request(self, payload: dict[str, Any]) -> AsyncGenerator[str, None]:
+        """
+        Выполняет streaming HTTP запрос.
+
+        :param payload: Данные для отправки
+        :yields: Чанки данных из потока
+        """
+        client = self._get_client()
+        last_exception = None
+
+        for attempt in range(1, self.max_retries + 1):
+            try:
+                logger.debug(
+                    f"Making async stream request (attempt {attempt}/{self.max_retries}): "
+                    f"model={payload.get('model')}"
+                )
+
+                async with client.stream(
+                    "POST",
+                    self.endpoint,
+                    json=payload,
+                    headers=self._headers(),
+                    timeout=self.timeout,
+                ) as response:
+                    response.raise_for_status()
+
+                    async for line in response.aiter_lines():
+                        if not line:
+                            continue
+
+                        if not line.startswith("data: "):
+                            continue
+
+                        data_str = line[len("data: ") :].strip()
+
+                        if data_str == "[DONE]":
+                            return
+
+                        try:
+                            chunk_data = json.loads(data_str)
+                            choices = chunk_data.get("choices", [])
+                            if not choices:
+                                continue
+
+                            delta = choices[0].get("delta", {})
+                            content = delta.get("content")
+
+                            if content:
+                                if isinstance(content, bytes):
+                                    content = content.decode("utf-8")
+                                elif not isinstance(content, str):
+                                    content = str(content)
+
+                                yield content
+
+                        except json.JSONDecodeError as e:
+                            logger.warning(
+                                f"Failed to parse stream chunk: {e}, data: {data_str[:100]}"
+                            )
+                            continue
+                        except (KeyError, IndexError) as e:
+                            logger.warning(f"Unexpected stream chunk structure: {e}")
+                            continue
+
+                return
+
+            except httpx.TimeoutException as e:
+                last_exception = e
+                logger.warning(f"Stream timeout (attempt {attempt}/{self.max_retries}): {e}")
+                if attempt == self.max_retries:
+                    raise
+
+            except httpx.HTTPStatusError as e:
+                last_exception = e
+                logger.error(f"Stream failed (attempt {attempt}/{self.max_retries}): {e}")
+
+                status_code = e.response.status_code
+                if 400 <= status_code < 500:
+                    raise
+
+                if attempt == self.max_retries:
+                    raise
+
+            except httpx.RequestError as e:
+                last_exception = e
+                logger.error(f"Stream error (attempt {attempt}/{self.max_retries}): {e}")
+
+                if attempt == self.max_retries:
+                    raise
+
+        if last_exception:
+            raise last_exception
+
+        raise RuntimeError("Failed to make stream request after all retries")
+
+    async def generate(
         self, prompt: str, config: Optional[GenerationConfig] = None, **kwargs
     ) -> LLMResponse:
+        """
+        Генерация ответа на одиночный текстовый запрос.
+
+        :param prompt: Текст запроса (инструкции, вопрос и т.д.)
+        :param config: Конфигурация генерации (опционально)
+        :param kwargs: Дополнительные параметры для модели (переопределяют config)
+        :returns: Ответ модели с метаданными
+        """
         if not prompt or not prompt.strip():
             raise ValueError("Prompt cannot be empty")
 
@@ -157,15 +281,9 @@ class OpenRouterLLM(BaseLLM):
         logger.debug(f"Generating response for prompt (length={len(prompt)})")
 
         try:
-            response = self._make_request(payload, stream=False)
+            response = await self._make_request(payload, stream=False)
             data = response.json()
             result = self._parse_response(data)
-
-            if result.usage:
-                # Добавляем расчет стоимости
-                cost_info = calculate_llm_cost(result.model, result.usage)
-                if cost_info:
-                    logger.info(f"Request cost: {format_cost_details(cost_info)}")
 
             logger.info(
                 f"Generated response: model={result.model}, "
@@ -175,16 +293,24 @@ class OpenRouterLLM(BaseLLM):
 
             return result
 
-        except RequestException as e:
+        except httpx.HTTPError as e:
             logger.error(f"Failed to generate response: {e}")
             raise
         except ValueError as e:
             logger.error(f"Invalid response format: {e}")
             raise
 
-    def generate_stream(
+    async def generate_stream(
         self, prompt: str, config: Optional[GenerationConfig] = None, **kwargs
-    ) -> Generator[str, None, None]:
+    ) -> AsyncGenerator[str, None]:
+        """
+        Генерация ответа с потоковой передачей.
+
+        :param prompt: Текст запроса (инструкции, вопрос и т.д.)
+        :param config: Конфигурация генерации (опционально)
+        :param kwargs: Дополнительные параметры для модели (переопределяют config)
+        :yields: Чанки текста
+        """
         if not prompt or not prompt.strip():
             raise ValueError("Prompt cannot be empty")
 
@@ -199,80 +325,28 @@ class OpenRouterLLM(BaseLLM):
 
         logger.debug(f"Starting stream generation for prompt (length={len(prompt)})")
 
-        full_content = []
-        chunk_count = 0
-        usage_info = None
+        async for chunk in self._make_stream_request(payload):
+            yield chunk
 
-        try:
-            response = self._make_request(payload, stream=True)
-
-            for line in response.iter_lines(decode_unicode=True):
-                if not line:
-                    continue
-
-                if not line.startswith("data: "):
-                    continue
-
-                data_str = line[len("data: ") :].strip()
-
-                if data_str == "[DONE]":
-                    logger.debug(f"Stream completed: {chunk_count} chunks")
-                    break
-
-                try:
-                    chunk_data = json.loads(data_str)
-
-                    if "usage" in chunk_data:
-                        usage_info = chunk_data["usage"]
-
-                    choices = chunk_data.get("choices", [])
-                    if not choices:
-                        continue
-
-                    delta = choices[0].get("delta", {})
-                    content = delta.get("content")
-
-                    if content:
-                        if isinstance(content, bytes):
-                            content = content.decode("utf-8")
-                        elif not isinstance(content, str):
-                            content = str(content)
-
-                        full_content.append(content)
-                        chunk_count += 1
-                        yield content
-
-                except json.JSONDecodeError as e:
-                    logger.warning(f"Failed to parse stream chunk: {e}, data: {data_str[:100]}")
-                    continue
-                except (KeyError, IndexError) as e:
-                    logger.warning(f"Unexpected stream chunk structure: {e}")
-                    continue
-
-            complete_content = "".join(full_content)
-
-            if usage_info:
-                # Добавляем расчет стоимости для generate_stream
-                cost_info = calculate_llm_cost(self.model, usage_info)
-                if cost_info:
-                    logger.info(f"Stream request cost: {format_cost_details(cost_info)}")
-
-        except RequestException as e:
-            logger.error(f"Failed to stream response: {e}")
-            raise
-
-    def chat(
+    async def chat(
         self,
         messages: list[Message],
         config: Optional[GenerationConfig] = None,
         **kwargs,
     ) -> LLMResponse:
+        """
+        Ведение диалога в формате Chat API.
+
+        :param messages: История сообщений
+        :param config: Конфигурация генерации (опционально)
+        :param kwargs: Дополнительные параметры (переопределяют config)
+        :returns: Ответ ассистента с метаданными
+        """
         if not messages:
             raise ValueError("Messages list cannot be empty")
 
         request_kwargs = self._merge_config_kwargs(config, **kwargs)
 
-        # Преобразуем Message в словари для API
         messages_dict = [msg.to_dict() for msg in messages]
 
         payload = {
@@ -287,15 +361,9 @@ class OpenRouterLLM(BaseLLM):
         )
 
         try:
-            response = self._make_request(payload, stream=False)
+            response = await self._make_request(payload, stream=False)
             data = response.json()
             result = self._parse_response(data)
-
-            if result.usage:
-                # Добавляем расчет стоимости для chat
-                cost_info = calculate_llm_cost(result.model, result.usage)
-                if cost_info:
-                    logger.info(f"Chat request cost: {format_cost_details(cost_info)}")
 
             logger.info(
                 f"Chat response: tokens={result.total_tokens}, "
@@ -304,19 +372,27 @@ class OpenRouterLLM(BaseLLM):
 
             return result
 
-        except RequestException as e:
+        except httpx.HTTPError as e:
             logger.error(f"Failed to get chat response: {e}")
             raise
         except ValueError as e:
             logger.error(f"Invalid response format: {e}")
             raise
 
-    def chat_stream(
+    async def chat_stream(
         self,
         messages: list[Message],
         config: Optional[GenerationConfig] = None,
         **kwargs,
-    ) -> Generator[str, None, None]:
+    ) -> AsyncGenerator[str, None]:
+        """
+        Ведение диалога в формате Chat API с потоковой передачей.
+
+        :param messages: История сообщений
+        :param config: Конфигурация генерации (опционально)
+        :param kwargs: Дополнительные параметры (переопределяют config)
+        :yields: Чанки текста
+        """
         if not messages:
             raise ValueError("Messages list cannot be empty")
 
@@ -336,67 +412,18 @@ class OpenRouterLLM(BaseLLM):
             f"last_role={messages[-1].role.value if messages else 'unknown'}"
         )
 
-        full_content = []
-        chunk_count = 0
-        usage_info = None
+        async for chunk in self._make_stream_request(payload):
+            yield chunk
 
-        try:
-            response = self._make_request(payload, stream=True)
+    async def __aenter__(self):
+        """Поддержка async context manager для закрытия клиента."""
+        return self
 
-            for line in response.iter_lines(decode_unicode=True):
-                if not line:
-                    continue
-
-                if not line.startswith("data: "):
-                    continue
-
-                data_str = line[len("data: ") :].strip()
-
-                if data_str == "[DONE]":
-                    logger.debug(f"Chat stream completed: {chunk_count} chunks")
-                    break
-
-                try:
-                    chunk_data = json.loads(data_str)
-
-                    if "usage" in chunk_data:
-                        usage_info = chunk_data["usage"]
-
-                    choices = chunk_data.get("choices", [])
-                    if not choices:
-                        continue
-
-                    delta = choices[0].get("delta", {})
-                    content = delta.get("content")
-
-                    if content:
-                        if isinstance(content, bytes):
-                            content = content.decode("utf-8")
-                        elif not isinstance(content, str):
-                            content = str(content)
-
-                        full_content.append(content)
-                        chunk_count += 1
-                        yield content
-
-                except json.JSONDecodeError as e:
-                    logger.warning(f"Failed to parse stream chunk: {e}, data: {data_str[:100]}")
-                    continue
-                except (KeyError, IndexError) as e:
-                    logger.warning(f"Unexpected stream chunk structure: {e}")
-                    continue
-
-            complete_content = "".join(full_content)
-
-            if usage_info:
-                # Добавляем расчет стоимости для chat_stream
-                cost_info = calculate_llm_cost(self.model, usage_info)
-                if cost_info:
-                    logger.info(f"Chat stream request cost: {format_cost_details(cost_info)}")
-
-        except RequestException as e:
-            logger.error(f"Failed to stream chat response: {e}")
-            raise
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        """Закрытие клиента при выходе из context manager."""
+        if self._client:
+            await self._client.aclose()
+            self._client = None
 
     def get_model_name(self) -> str:
         return self.model
