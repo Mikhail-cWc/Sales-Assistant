@@ -42,7 +42,7 @@ variable "database" {
   })
 }
 
-variable "rag" {
+variable "agent" {
   type = object({
     address = string
   })

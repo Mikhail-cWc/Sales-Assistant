@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package assistant.v1.agent;
+
+option go_package = "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent;agent";
+
+message AgentMetadata {
+  repeated string source_urls = 1;
+}

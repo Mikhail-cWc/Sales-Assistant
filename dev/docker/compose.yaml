@@ -1,6 +1,6 @@
 # Sales Assistant Services
-# 
-# Basic stack (default): Database, Qdrant, RAG service
+#
+# Basic stack (default): Database, Qdrant, Agent service
 # With tracing: Add --profile tracing to include Langfuse observability stack
 #
 # Usage:
@@ -12,7 +12,7 @@
 services:
   # Main PostgreSQL database for the application
   db:
-    build: ./db
+    build: ../../docker/db
     configs:
       - source: postgresql_conf
         target: /etc/postgresql.conf
@@ -24,7 +24,7 @@ services:
       - sales-assistant-network
     restart: unless-stopped
 
-  # Qdrant for RAG service
+  # Qdrant vector database
   qdrant:
     image: qdrant/qdrant:latest
     container_name: qdrant
@@ -40,12 +40,12 @@ services:
       - sales-assistant-network
     restart: unless-stopped
 
-  # RAG
-  rag-service:
+  # Agent Service (LangGraph)
+  agent-service:
     build:
-      context: ../..
-      dockerfile: services/rag-service/Dockerfile
-    container_name: rag-service
+      context: ../../
+      dockerfile: docker/agent-service/Dockerfile
+    container_name: agent-service
     env_file:
       - .env
     ports:
@@ -66,8 +66,8 @@ services:
       EMBEDDINGS_MAX_RETRIES: ${EMBEDDINGS_MAX_RETRIES:-3}
       EMBEDDINGS_VECTOR_SIZE: ${EMBEDDINGS_VECTOR_SIZE:-1536}
       
-      # Qdrant. Use service name in Docker, localhost for local development
-      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+      # Qdrant. Use service name in Docker network
+      QDRANT_URL: http://qdrant:6333
       
       # RAG Configuration
       RAG_DEFAULT_TOP_K: ${RAG_DEFAULT_TOP_K:-5}
@@ -287,7 +287,7 @@ services:
 
 configs:
   postgresql_conf:
-    file: ./db/postgresql.conf
+    file: ../../docker/db/postgresql.conf
 
 volumes:
   qdrant_storage:

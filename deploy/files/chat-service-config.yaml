@@ -10,8 +10,8 @@ database:
   ssl_mode: "require"
   migrations_path: "/opt/chat-service/migrations"
 
-rag:
-  address: "${rag_address}"
+agent:
+  address: "${agent_address}"
   tls_enabled: false
   connection_timeout: 10
   request_timeout: 30
