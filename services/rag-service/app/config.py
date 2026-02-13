@@ -44,6 +44,9 @@ class RAGConfig:
     default_top_k: int
     cache_enabled: bool
     cache_threshold: float
+    score_threshold: float
+    relative_threshold: float | None
+    score_drop_threshold: float | None
 
 
 @dataclass
@@ -178,6 +181,9 @@ class Config:
                 default_top_k=cls._resolve_value(rag_config["default_top_k"], int),
                 cache_enabled=cls._resolve_value(rag_config["cache_enabled"], bool),
                 cache_threshold=cls._resolve_value(rag_config["cache_threshold"], float),
+                score_threshold=cls._resolve_value(rag_config["score_threshold"], float),
+                relative_threshold=cls._resolve_value(rag_config["relative_threshold"], float),
+                score_drop_threshold=cls._resolve_value(rag_config["score_drop_threshold"], float),
             ),
             grpc=GRPCConfig(
                 port=cls._resolve_value(grpc_config["port"], int),

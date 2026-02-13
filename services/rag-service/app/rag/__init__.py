@@ -1,6 +1,4 @@
-from .pipeline import RAGPipeline
-from .prompts import build_rag_prompt
+from .prompts import SYSTEM_PROMPT, format_document
 from .retriever import DocumentRetriever
 
-__all__ = ["RAGPipeline", "build_rag_prompt", "DocumentRetriever"]
-
+__all__ = ["SYSTEM_PROMPT", "format_document", "DocumentRetriever"]

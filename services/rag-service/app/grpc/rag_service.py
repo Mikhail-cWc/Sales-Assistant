@@ -1,65 +1,29 @@
 import logging
-from contextlib import contextmanager
+import re
 from typing import AsyncIterator, Optional
 
 import grpc
 import grpc.aio
-from langfuse import propagate_attributes
+from langchain_core.messages import AIMessageChunk, HumanMessage, AIMessage
+from langfuse.callback import CallbackHandler as LangfuseCallbackHandler
 
-from api.gen.py.assistant.v1.rag import rag_service_pb2, rag_service_pb2_grpc
+from api.gen.py.assistant.v1.rag import rag_pb2, rag_service_pb2, rag_service_pb2_grpc
 
-from ..rag.pipeline import RAGPipeline
-from ..tracing import get_global_tracer
-from .converters import proto_to_rag_request, rag_response_to_proto
+from ..models.message import MessageRole
+from .converters import proto_to_message
 
 logger = logging.getLogger(__name__)
-# Logger для подавления ошибок OpenTelemetry context при закрытии async генераторов
-_otel_context_logger = logging.getLogger("opentelemetry.context")
 
-
-@contextmanager
-def safe_propagate_attributes(user_id: Optional[str] = None, session_id: Optional[str] = None):
-    """
-    Безопасный контекстный менеджер для propagate_attributes.
-
-    Подавляет ошибки OpenTelemetry context, которые возникают при закрытии
-    async генераторов в concurrent контекстах. Это не влияет на функциональность.
-
-    :param user_id: ID пользователя для propagation
-    :param session_id: ID сессии для propagation
-    """
-    ctx = propagate_attributes(user_id=user_id, session_id=session_id)
-    try:
-        yield ctx.__enter__()
-    finally:
-        # Временно подавляем логирование ошибок OpenTelemetry context
-        # при попытке детача контекста из другого async контекста
-        original_level = _otel_context_logger.level
-        original_disabled = _otel_context_logger.disabled
-        _otel_context_logger.setLevel(logging.CRITICAL)
-        _otel_context_logger.disabled = True
-        try:
-            ctx.__exit__(None, None, None)
-        except ValueError:
-            # Игнорируем ошибку "was created in a different Context"
-            # Это происходит при закрытии async генератора в concurrent контексте
-            # и не влияет на функциональность
-            pass
-        finally:
-            _otel_context_logger.disabled = original_disabled
-            _otel_context_logger.setLevel(original_level)
+SOURCE_URL_PATTERN = re.compile(r"URL:\s*(https?://\S+)")
 
 
 class RAGServiceServicer(rag_service_pb2_grpc.RAGServiceServicer):
-    """
-    Реализация gRPC сервиса для RAG.
+    """Реализация gRPC сервиса с LLM-агентом."""
 
-    Обрабатывает запросы GenerateAnswer и возвращает стриминг ответы асинхронно.
-    """
-
-    def __init__(self, rag_pipeline: RAGPipeline):
-        self.rag_pipeline = rag_pipeline
-        logger.info("RAGServiceServicer initialized")
+    def __init__(self, agent, langfuse_handler: Optional[LangfuseCallbackHandler] = None):
+        self.agent = agent
+        self.langfuse_handler = langfuse_handler
+        logger.info("RAGServiceServicer initialized with LangGraph agent")
 
     async def GenerateAnswer(
         self,
@@ -67,121 +31,81 @@ class RAGServiceServicer(rag_service_pb2_grpc.RAGServiceServicer):
         context: grpc.aio.ServicerContext,
     ) -> AsyncIterator[rag_service_pb2.GenerateAnswerResponse]:
         """
-        Генерирует ответ на запрос пользователя со стримингом.
+        Генерирует ответ через LLM-агента со стримингом.
 
         :param request: gRPC запрос с query, context и top_k
-        :param context: gRPC async контекст для управления запросом
+        :param context: gRPC async контекст
         :yields: Стриминг ответы (chunks, complete_answer, metadata)
         """
         try:
-            log_msg = (
+            logger.info(
                 f"Received GenerateAnswer request: query='{request.query[:50]}...', "
-                f"top_k={request.top_k}, context_size={len(request.context)}, user_id={request.user_id}, session_id={request.session_id}"
+                f"context_size={len(request.context)}"
             )
-            logger.info(log_msg)
 
-            with safe_propagate_attributes(
-                user_id=request.user_id if request.user_id else None,
-                session_id=request.session_id if request.session_id else None,
-            ):
-                tracer = get_global_tracer()
-                if tracer:
-                    rag_request = proto_to_rag_request(request)
+            messages = self._build_messages(request)
 
-                    trace_metadata = {
+            config = {}
+            if self.langfuse_handler:
+                config["callbacks"] = [self.langfuse_handler.create_handler(
+                    user_id=request.user_id if request.user_id else None,
+                    session_id=request.session_id if request.session_id else None,
+                    metadata={
                         "grpc_method": "/assistant.v1.rag.RAGService/GenerateAnswer",
-                        "top_k": request.top_k,
                         "context_size": len(request.context),
-                        "session_history_count": len(rag_request.context),
-                    }
+                    },
+                )]
 
-                    history_data = []
-                    for msg in rag_request.context:
-                        history_data.append(
-                            {
-                                "role": msg.role.value,
-                                "content": msg.content,
-                                "message_id": msg.message_id,
-                                "dialog_id": msg.dialog_id,
-                                "created_at": (
-                                    msg.created_at.isoformat() if msg.created_at else None
-                                ),
-                            }
-                        )
-                    trace_metadata["session_history"] = history_data
+            full_content = []
+            source_urls = []
 
-                    with tracer.start_trace(
-                        name="grpc./assistant.v1.rag.RAGService/GenerateAnswer",
-                        input=request.query,
-                        user_id=request.user_id if request.user_id else None,
-                        session_id=request.session_id if request.session_id else None,
-                        metadata=trace_metadata,
-                    ) as trace:
-                        async for response in self._process_request_async(request, context, trace):
-                            yield response
-                else:
-                    async for response in self._process_request_async(request, context, None):
+            async for event in self.agent.astream_events(
+                {"messages": messages}, config=config, version="v2"
+            ):
+                if event["event"] == "on_chat_model_stream":
+                    chunk = event["data"]["chunk"]
+                    if isinstance(chunk, AIMessageChunk) and chunk.content:
+                        full_content.append(chunk.content)
+                        response = rag_service_pb2.GenerateAnswerResponse()
+                        response.chunk = chunk.content
                         yield response
 
+                elif event["event"] == "on_tool_end":
+                    tool_output = event["data"].get("output", "")
+                    if isinstance(tool_output, str):
+                        urls = SOURCE_URL_PATTERN.findall(tool_output)
+                        source_urls.extend(urls)
+
+            complete_content = "".join(full_content)
+
+            complete_response = rag_service_pb2.GenerateAnswerResponse()
+            complete_response.complete_answer = complete_content
+            yield complete_response
+
+            metadata = rag_pb2.RAGMetadata(source_urls=list(dict.fromkeys(source_urls)))
+            metadata_response = rag_service_pb2.GenerateAnswerResponse()
+            metadata_response.metadata.CopyFrom(metadata)
+            yield metadata_response
+
+            logger.info(
+                f"Completed GenerateAnswer: content_length={len(complete_content)}, "
+                f"sources_count={len(source_urls)}"
+            )
+
         except Exception as e:
-            logger.error(f"Error in async GenerateAnswer: {e}", exc_info=True)
+            logger.error(f"Error in GenerateAnswer: {e}", exc_info=True)
             context.set_code(grpc.StatusCode.INTERNAL)
             context.set_details(f"Internal server error: {str(e)}")
             raise
 
-    async def _process_request_async(
-        self,
-        request: rag_service_pb2.GenerateAnswerRequest,
-        context: grpc.aio.ServicerContext,
-        trace: Optional[object] = None,
-    ) -> AsyncIterator[rag_service_pb2.GenerateAnswerResponse]:
-        """
-        Обрабатывает запрос и генерирует ответы.
+    def _build_messages(self, request):
+        messages = []
+        for proto_msg in request.context:
+            msg = proto_to_message(proto_msg)
+            if msg.role == MessageRole.USER:
+                messages.append(HumanMessage(content=msg.content))
+            elif msg.role == MessageRole.ASSISTANT:
+                messages.append(AIMessage(content=msg.content))
 
-        :param request: gRPC запрос
-        :param context: gRPC async контекст
-        :param trace: Trace объект для трейсинга (опционально)
-        :yields: Стриминг ответы
-        """
-        rag_request = proto_to_rag_request(request)
-
-        if trace:
-            trace.set_attribute("input", request.query)
-
-        stream_generator, final_response = await self.rag_pipeline.generate_answer_stream(
-            rag_request
-        )
-
-        full_content = []
-        chunk_count = 0
-
-        async for chunk in stream_generator:
-            full_content.append(chunk)
-            chunk_count += 1
-            response = rag_service_pb2.GenerateAnswerResponse()
-            response.chunk = chunk
-            yield response
-
-        complete_content = "".join(full_content)
-        final_response.content = complete_content
-
-        self.rag_pipeline._save_to_cache(rag_request.query, complete_content)
-
-        complete_response = rag_service_pb2.GenerateAnswerResponse()
-        complete_response.complete_answer = complete_content
-        yield complete_response
-
-        metadata_response = rag_response_to_proto(final_response)
-        yield metadata_response
-
-        if trace:
-            trace.set_attribute("output", complete_content)
-            trace.set_attribute("chunk_count", chunk_count)
-            trace.set_attribute("response_length", len(complete_content))
-            trace.set_attribute("sources_count", len(final_response.sources))
-            trace.set_status("success")
-
-            logger.info(
-                f"Completed GenerateAnswer: content_length={len(complete_content)}, "
-                f"sources_count={len(final_response.sources)}"
-            )
+        messages.append(HumanMessage(content=request.query))
+        return messages
