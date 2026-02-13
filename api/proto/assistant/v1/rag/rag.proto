@@ -1,9 +1,0 @@
-syntax = "proto3";
-
-package assistant.v1.rag;
-
-option go_package = "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/rag;rag";
-
-message RAGMetadata {
-  repeated string source_urls = 1;
-}

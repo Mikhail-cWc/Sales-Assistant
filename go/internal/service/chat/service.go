@@ -14,7 +14,7 @@ import (
 
 	"github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/chat"
 	"github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/message"
-	ragpb "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/rag"
+	agentpb "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent"
 )
 
 const (
@@ -26,16 +26,21 @@ const (
 
 type Service struct {
 	chat.UnimplementedChatServiceServer
-	db     *database.DB
-	rag    grpcutil.GRPCConfig
-	logger *zap.SugaredLogger
+	db          *database.DB
+	agent       grpcutil.GRPCConfig
+	logger      *zap.SugaredLogger
+	contextSize int
 }
 
-func NewService(db *database.DB, ragCfg grpcutil.GRPCConfig, logger *zap.SugaredLogger) *Service {
+func NewService(db *database.DB, agentCfg grpcutil.GRPCConfig, logger *zap.SugaredLogger, contextSize int) *Service {
+	if contextSize <= 0 {
+		contextSize = defaultContextSize
+	}
 	return &Service{
-		db:     db,
-		rag:    ragCfg,
-		logger: logger,
+		db:          db,
+		agent:       agentCfg,
+		logger:      logger,
+		contextSize: contextSize,
 	}
 }
 
@@ -131,10 +136,21 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		return err
 	}
 
-	messages, _, err := s.db.ListMessages(stream.Context(), req.GetDialogId(), defaultContextSize, "")
+	// Fetch contextSize+1 because the current user message is already in DB
+	// and will be sent separately as query
+	messages, _, err := s.db.ListMessages(stream.Context(), req.GetDialogId(), s.contextSize+1, "")
 	if err != nil {
 		s.logger.Errorw("failed to get context messages", "error", err)
 		return status.Errorf(codes.Internal, "internal error")
+	}
+
+	// DB returns newest first (DESC) — skip the first element (current user message)
+	// and reverse the rest to chronological order
+	if len(messages) > 0 {
+		messages = messages[1:]
+	}
+	for i, j := 0, len(messages)-1; i < j; i, j = i+1, j-1 {
+		messages[i], messages[j] = messages[j], messages[i]
 	}
 
 	protoMessages := make([]*message.Message, 0, len(messages))
@@ -158,16 +174,16 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		})
 	}
 
-	conn, err := grpcutil.NewGRPCConnection(s.rag)
+	conn, err := grpcutil.NewGRPCConnection(s.agent)
 	if err != nil {
-		s.logger.Errorw("failed to connect to RAG service", "error", err)
+		s.logger.Errorw("failed to connect to agent service", "error", err)
 		return status.Errorf(codes.Internal, "internal error")
 	}
 	defer conn.Close()
 
-	ragClient := ragpb.NewRAGServiceClient(conn)
+	agentClient := agentpb.NewAgentServiceClient(conn)
 
-	ragReq := &ragpb.GenerateAnswerRequest{
+	agentReq := &agentpb.GenerateAnswerRequest{
 		Query:     req.GetContent(),
 		Context:   protoMessages,
 		TopK:      defaultTopK,
@@ -175,21 +191,21 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		SessionId: req.DialogId,
 	}
 
-	ragStream, err := ragClient.GenerateAnswer(stream.Context(), ragReq)
+	agentStream, err := agentClient.GenerateAnswer(stream.Context(), agentReq)
 	if err != nil {
-		s.logger.Errorw("failed to call RAG service", "error", err)
+		s.logger.Errorw("failed to call agent service", "error", err)
 		return status.Errorf(codes.Internal, "internal error")
 	}
 
 	var assistantContent string
 	for {
-		ragResp, err := ragStream.Recv()
+		agentResp, err := agentStream.Recv()
 		if err != nil {
 			break
 		}
 
-		switch resp := ragResp.GetResponse().(type) {
-		case *ragpb.GenerateAnswerResponse_Chunk:
+		switch resp := agentResp.GetResponse().(type) {
+		case *agentpb.GenerateAnswerResponse_Chunk:
 			if err := stream.Send(&chat.SendMessageResponse{
 				Response: &chat.SendMessageResponse_Chunk{
 					Chunk: resp.Chunk,
@@ -198,12 +214,12 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 				return err
 			}
 			assistantContent += resp.Chunk
-		case *ragpb.GenerateAnswerResponse_CompleteAnswer:
+		case *agentpb.GenerateAnswerResponse_CompleteAnswer:
 			assistantContent = resp.CompleteAnswer
-		case *ragpb.GenerateAnswerResponse_Metadata:
+		case *agentpb.GenerateAnswerResponse_Metadata:
 			if err := stream.Send(&chat.SendMessageResponse{
-				Response: &chat.SendMessageResponse_RagMetadata{
-					RagMetadata: resp.Metadata,
+				Response: &chat.SendMessageResponse_AgentMetadata{
+					AgentMetadata: resp.Metadata,
 				},
 			}); err != nil {
 				return err

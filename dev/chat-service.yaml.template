@@ -2,6 +2,9 @@ server:
   host: "{server_host}"
   port: {server_port}
 
+chat:
+  context_size: {chat_context_size}
+
 database:
   host: "{database_host}"
   port: {database_port}
@@ -12,14 +15,14 @@ database:
   ssl_mode: "{database_ssl_mode}"
   migrations_path: "{database_migrations_path}"
 
-rag:
-  address: "{rag_address}"
-  tls_enabled: {rag_tls_enabled}
-  cert_file: "{rag_cert_file}"
-  key_file: "{rag_key_file}"
-  ca_file: "{rag_ca_file}"
-  connection_timeout: {rag_connection_timeout}
-  request_timeout: {rag_request_timeout}
-  max_message_size: {rag_max_message_size}
-  keepalive_time: {rag_keepalive_time}
-  keepalive_timeout: {rag_keepalive_timeout}
+agent:
+  address: "{agent_address}"
+  tls_enabled: {agent_tls_enabled}
+  cert_file: "{agent_cert_file}"
+  key_file: "{agent_key_file}"
+  ca_file: "{agent_ca_file}"
+  connection_timeout: {agent_connection_timeout}
+  request_timeout: {agent_request_timeout}
+  max_message_size: {agent_max_message_size}
+  keepalive_time: {agent_keepalive_time}
+  keepalive_timeout: {agent_keepalive_timeout}

@@ -88,7 +88,7 @@ resource "kubernetes_config_map" "chat-service_config" {
       database_name = var.database.name
       database_user = var.database.user
 
-      rag_address = var.rag.address
+      agent_address = var.agent.address
     })
   }
 }

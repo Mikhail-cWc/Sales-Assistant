@@ -33,7 +33,10 @@ type Config struct {
 		SSLMode        string `yaml:"ssl_mode"`
 		MigrationsPath string `yaml:"migrations_path"`
 	} `yaml:"database"`
-	RAG grpcutil.GRPCConfig `yaml:"rag"`
+	Chat struct {
+		ContextSize int `yaml:"context_size"`
+	} `yaml:"chat"`
+	Agent grpcutil.GRPCConfig `yaml:"agent"`
 }
 
 func loadConfig(path string) (*Config, error) {
@@ -109,10 +112,10 @@ func run(cmd *cobra.Command, args []string) error {
 		sugaredLogger.Info("Database migrations applied successfully")
 	}
 
-	ragConfig := grpcutil.GRPCConfig{
-		Address: config.RAG.Address,
+	agentConfig := grpcutil.GRPCConfig{
+		Address: config.Agent.Address,
 	}
-	chatService := chat.NewService(db, ragConfig, sugaredLogger.Named("chat-service"))
+	chatService := chat.NewService(db, agentConfig, sugaredLogger.Named("chat-service"), config.Chat.ContextSize)
 
 	grpcServer := grpc.NewServer()
 	pb.RegisterChatServiceServer(grpcServer, chatService)
