@@ -20,6 +20,9 @@ rag:
   default_top_k: "{{ env('RAG_DEFAULT_TOP_K', '5') }}"
   cache_enabled: "{{ env('RAG_CACHE_ENABLED', 'false') }}"
   cache_threshold: "{{ env('RAG_CACHE_THRESHOLD', '0.85') }}"
+  score_threshold: "{{ env('RAG_SCORE_THRESHOLD', '0.4') }}"
+  relative_threshold: "{{ env('RAG_RELATIVE_THRESHOLD', '0.8') }}"
+  score_drop_threshold: "{{ env('RAG_SCORE_DROP_THRESHOLD', '0.15') }}"
 
 grpc:
   port: "{{ env('GRPC_PORT', '50052') }}"
