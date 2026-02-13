@@ -1,0 +1,218 @@
+import { create } from "zustand";
+import { apiClient } from "../shared/api/client";
+// ИСПРАВЛЕНИЕ: Добавлено ключевое слово 'type'
+import type { Message, ChatPreview } from "./types";
+
+// --- Типы для API ответов ---
+interface ApiDialogItem {
+  dialogId: string;
+  title?: string;
+}
+
+interface ApiDialogsResponse {
+  dialogs?: ApiDialogItem[];
+}
+
+interface ApiMessageItem {
+  id?: string;
+  messageType?: string;
+  content?: string;
+  createdAt?: string;
+}
+
+interface ApiMessagesResponse {
+  messages?: ApiMessageItem[];
+}
+
+interface StreamChunk {
+  chunk?: string;
+  completeMessage?: {
+    messageId: string;
+    messageType: string;
+  };
+}
+// ---------------------------
+
+interface ChatState {
+  chats: ChatPreview[];
+  currentChatId: string | null;
+  messages: Message[];
+  isLoadingChats: boolean;
+  isLoadingMessages: boolean;
+  isSending: boolean;
+
+  loadChats: () => Promise<void>;
+  selectChat: (chatId: string) => Promise<void>;
+  createChat: () => Promise<void>;
+  deleteChat: (chatId: string) => Promise<void>;
+  sendMessage: (content: string) => Promise<void>;
+}
+
+export const useChatStore = create<ChatState>((set, get) => ({
+  chats: [],
+  currentChatId: null,
+  messages: [],
+  isLoadingChats: false,
+  isLoadingMessages: false,
+  isSending: false,
+
+  loadChats: async () => {
+    set({ isLoadingChats: true });
+    try {
+      // ИСПРАВЛЕНИЕ: Типизированный запрос вместо any
+      const data = await apiClient.get<ApiDialogsResponse>(
+        "/v1/chat/dialogs?page_size=20",
+      );
+
+      const safeChats: ChatPreview[] = (data.dialogs || []).map((chat) => ({
+        dialogId: chat.dialogId,
+        title: chat.title || "Новый чат",
+      }));
+      set({ chats: safeChats });
+    } catch (error) {
+      console.error("Failed to load chats:", error);
+    } finally {
+      set({ isLoadingChats: false });
+    }
+  },
+
+  selectChat: async (chatId) => {
+    set({ currentChatId: chatId, messages: [], isLoadingMessages: true });
+
+    try {
+      // ИСПРАВЛЕНИЕ: Типизированный запрос
+      const data = await apiClient.get<ApiMessagesResponse>(
+        `/v1/chat/dialogs/${chatId}/messages?page_size=50`,
+      );
+
+      const normalizedMessages: Message[] = (data.messages || []).map(
+        (msg) => ({
+          id: msg.id || Math.random().toString(),
+          role: msg.messageType === "MESSAGE_TYPE_USER" ? "user" : "bot",
+          content: msg.content || "",
+          timestamp: msg.createdAt
+            ? new Date(msg.createdAt).getTime()
+            : Date.now(),
+        }),
+      );
+
+      normalizedMessages.sort((a, b) => a.timestamp - b.timestamp);
+
+      set({ messages: normalizedMessages });
+    } catch (error) {
+      console.error("Failed to load messages:", error);
+    } finally {
+      set({ isLoadingMessages: false });
+    }
+  },
+
+  createChat: async () => {
+    try {
+      // ИСПРАВЛЕНИЕ: Типизированный запрос
+      const newChat = await apiClient.post<ChatPreview>("/v1/chat/dialogs", {});
+      set((state) => ({
+        chats: [newChat, ...state.chats],
+        currentChatId: newChat.dialogId,
+        messages: [],
+      }));
+    } catch (error) {
+      console.error("Failed to create chat:", error);
+    }
+  },
+
+  deleteChat: async (chatId) => {
+    const previousChats = get().chats;
+    const previousId = get().currentChatId;
+
+    set((state) => ({
+      chats: state.chats.filter((c) => c.dialogId !== chatId),
+      currentChatId:
+        state.currentChatId === chatId ? null : state.currentChatId,
+    }));
+
+    try {
+      await apiClient.delete(`/v1/chat/dialogs/${chatId}`);
+    } catch (error) {
+      console.error("Failed to delete chat:", error);
+      set({ chats: previousChats, currentChatId: previousId });
+    }
+  },
+
+  sendMessage: async (content) => {
+    const { currentChatId, messages } = get();
+    if (!currentChatId) return;
+
+    const userMsg: Message = {
+      id: Date.now().toString(),
+      role: "user",
+      content,
+      timestamp: Date.now(),
+    };
+
+    const botMsgId = "temp-bot-" + Date.now();
+    const botMsg: Message = {
+      id: botMsgId,
+      role: "bot",
+      content: "",
+      timestamp: Date.now() + 1,
+      isStreaming: true,
+    };
+
+    set({
+      messages: [...messages, userMsg, botMsg],
+      isSending: true,
+    });
+
+    try {
+      const stream = apiClient.streamChat(
+        `/v1/chat/dialogs/${currentChatId}/messages`,
+        {
+          content,
+          message_type: "MESSAGE_TYPE_USER",
+        },
+      );
+
+      for await (const chunk of stream as AsyncIterable<StreamChunk>) {
+        set((state) => {
+          const currentMessages = [...state.messages];
+          const targetMsgIndex = currentMessages.findIndex(
+            (m) => m.id === botMsgId,
+          );
+
+          if (targetMsgIndex === -1) return state;
+
+          const targetMsg = { ...currentMessages[targetMsgIndex] };
+
+          if (chunk.chunk) {
+            targetMsg.content += chunk.chunk;
+          }
+
+          if (chunk.completeMessage) {
+            targetMsg.id = chunk.completeMessage.messageId;
+            targetMsg.isStreaming = false;
+          }
+
+          currentMessages[targetMsgIndex] = targetMsg;
+          return { messages: currentMessages };
+        });
+      }
+    } catch (error) {
+      console.error("Stream error:", error);
+      set((state) => ({
+        messages: state.messages.map((m) =>
+          m.id === botMsgId
+            ? {
+                ...m,
+                isStreaming: false,
+                isError: true,
+                content: "Ошибка отправки",
+              }
+            : m,
+        ),
+        isSending: false,
+      }));
+    } finally {
+      set({ isSending: false });
+    }
+  },
+}));
