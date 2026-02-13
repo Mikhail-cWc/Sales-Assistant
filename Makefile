@@ -4,9 +4,8 @@ API_DIR := api
 PROTO_DIR := $(API_DIR)/proto
 GEN_DIR := gen
 GO_ROOT_DIR := go
-PY_ROOT_DIR := py
 GO_GEN_DIR := go/$(GEN_DIR)
-PY_GEN_DIR := py/$(GEN_DIR)
+PY_GEN_DIR := $(API_DIR)/$(GEN_DIR)/py
 PROTO_FILES := $(shell find $(PROTO_DIR) -name '*.proto')
 
 DOCKER_REGISTRY ?= crpnlqhd9j38md2rro72
@@ -26,11 +25,10 @@ proto-go:
 		--proto_path=$(PROTO_DIR) \
 		$(PROTO_DIR)/assistant/v1/message/*.proto \
 		$(PROTO_DIR)/assistant/v1/chat/*.proto \
-		$(PROTO_DIR)/assistant/v1/rag/*.proto
+		$(PROTO_DIR)/assistant/v1/agent/*.proto
 
 proto-python:
 	@echo "Generating Python code from proto files..."
-	@mkdir -p $(PY_ROOT_DIR)
 	@mkdir -p $(PY_GEN_DIR)
 	python3 -m grpc_tools.protoc \
 		-I$(PROTO_DIR) \
@@ -40,13 +38,13 @@ proto-python:
 		--proto_path=$(PROTO_DIR) \
 		$(PROTO_DIR)/assistant/v1/message/*.proto \
 		$(PROTO_DIR)/assistant/v1/chat/*.proto \
-		$(PROTO_DIR)/assistant/v1/rag/*.proto
+		$(PROTO_DIR)/assistant/v1/agent/*.proto
 	@touch $(PY_GEN_DIR)/__init__.py
 	@touch $(PY_GEN_DIR)/assistant/__init__.py
 	@touch $(PY_GEN_DIR)/assistant/v1/__init__.py
 	@touch $(PY_GEN_DIR)/assistant/v1/message/__init__.py
 	@touch $(PY_GEN_DIR)/assistant/v1/chat/__init__.py
-	@touch $(PY_GEN_DIR)/assistant/v1/rag/__init__.py
+	@touch $(PY_GEN_DIR)/assistant/v1/agent/__init__.py
 
 proto-descriptor:
 	@echo "Generating proto descriptor for Envoy..."
@@ -57,7 +55,7 @@ proto-descriptor:
 		--proto_path=$(PROTO_DIR) \
 		$(PROTO_DIR)/assistant/v1/message/*.proto \
 		$(PROTO_DIR)/assistant/v1/chat/*.proto \
-		$(PROTO_DIR)/assistant/v1/rag/*.proto
+		$(PROTO_DIR)/assistant/v1/agent/*.proto
 
 proto: proto-go proto-python proto-descriptor
 
@@ -70,7 +68,7 @@ install-tools:
 	@echo "Installing protoc plugins..."
 	go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
 	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
-	pip3 install -r requirements.txt
+	pip3 install grpcio-tools
 
 build_chat_service_linux:
 	cd go && GOOS=$(GOOS) GOARCH=$(GOARCH) go build -o chat-service cmd/chat-service/main.go
@@ -87,3 +85,10 @@ upload_chat_service_docker: build_chat_service_docker
 
 chat_service: build_chat_service_docker upload_chat_service_docker
 
+build_agent_service_docker:
+	docker build -f docker/agent-service/Dockerfile -t "cr.yandex/$(DOCKER_REGISTRY)/agent-service:$(VER)" --platform linux/amd64 .
+
+upload_agent_service_docker: build_agent_service_docker
+	docker push "cr.yandex/$(DOCKER_REGISTRY)/agent-service:$(VER)"
+
+agent_service: build_agent_service_docker upload_agent_service_docker

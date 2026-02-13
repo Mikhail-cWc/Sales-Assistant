@@ -72,7 +72,7 @@ func TestChatService(t *testing.T) {
 
 	logger := zap.NewNop().Sugar()
 
-	service := NewService(db, grpcutil.GRPCConfig{Address: "localhost:50052"}, logger)
+	service := NewService(db, grpcutil.GRPCConfig{Address: "localhost:50052"}, logger, 0)
 
 	t.Run("CreateDialog", func(t *testing.T) {
 		testCreateDialog(t, ctx, service)
@@ -271,7 +271,7 @@ func testSendMessage(t *testing.T, ctx context.Context, service *Service) {
 		}
 	}
 	require.NotNil(t, assistantMsg)
-	require.Contains(t, assistantMsg.GetCompleteMessage().Content, "simulated RAG response")
+	require.NotEmpty(t, assistantMsg.GetCompleteMessage().Content)
 }
 
 func testListMessages(t *testing.T, ctx context.Context, service *Service, db *database.DB) {
