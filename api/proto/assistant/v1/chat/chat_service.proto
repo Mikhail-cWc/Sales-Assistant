@@ -3,7 +3,7 @@ syntax = "proto3";
 package assistant.v1.chat;
 
 import "assistant/v1/chat/chat.proto";
-import "assistant/v1/rag/rag.proto";
+import "assistant/v1/agent/agent.proto";
 import "assistant/v1/message/message.proto";
 
 import "google/protobuf/empty.proto";
@@ -74,7 +74,7 @@ message SendMessageResponse {
   oneof response {
     string chunk = 1;
     assistant.v1.message.Message complete_message = 2;
-    assistant.v1.rag.RAGMetadata rag_metadata = 3;
+    assistant.v1.agent.AgentMetadata agent_metadata = 3;
   }
 }
 
