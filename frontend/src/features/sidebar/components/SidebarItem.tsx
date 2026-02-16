@@ -1,7 +1,6 @@
 import React from "react";
 import { Trash2, MessageSquare } from "lucide-react";
 import { clsx } from "clsx";
-// ИСПРАВЛЕНИЕ: Добавлено ключевое слово 'type'
 import type { ChatPreview } from "../../../app/types";
 
 interface SidebarItemProps {

@@ -1,9 +1,7 @@
 import { create } from "zustand";
 import { apiClient } from "../shared/api/client";
-// ИСПРАВЛЕНИЕ: Добавлено ключевое слово 'type'
 import type { Message, ChatPreview } from "./types";
 
-// --- Типы для API ответов ---
 interface ApiDialogItem {
   dialogId: string;
   title?: string;
@@ -31,7 +29,6 @@ interface StreamChunk {
     messageType: string;
   };
 }
-// ---------------------------
 
 interface ChatState {
   chats: ChatPreview[];
@@ -59,7 +56,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
   loadChats: async () => {
     set({ isLoadingChats: true });
     try {
-      // ИСПРАВЛЕНИЕ: Типизированный запрос вместо any
       const data = await apiClient.get<ApiDialogsResponse>(
         "/v1/chat/dialogs?page_size=20",
       );
@@ -80,7 +76,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set({ currentChatId: chatId, messages: [], isLoadingMessages: true });
 
     try {
-      // ИСПРАВЛЕНИЕ: Типизированный запрос
       const data = await apiClient.get<ApiMessagesResponse>(
         `/v1/chat/dialogs/${chatId}/messages?page_size=50`,
       );
@@ -139,8 +134,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   sendMessage: async (content) => {
-    const { currentChatId, messages } = get();
+    const { currentChatId, messages, chats } = get();
     if (!currentChatId) return;
+
+    if (messages.length === 0) {
+      const newTitle =
+        content.slice(0, 30) + (content.length > 30 ? "..." : "");
+
+      set({
+        chats: chats.map((chat) =>
+          chat.dialogId === currentChatId ? { ...chat, title: newTitle } : chat,
+        ),
+      });
+    }
 
     const userMsg: Message = {
       id: Date.now().toString(),

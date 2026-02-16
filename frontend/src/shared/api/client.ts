@@ -1,9 +1,8 @@
-// src/shared/api/client.ts
+import { config } from "../config";
 
-const BASE_URL = "http://158.160.195.18";
+const BASE_URL = config.API_URL;
 
 export class ApiError extends Error {
-  // ИСПРАВЛЕНИЕ: Убрали слово public. Просто объявляем тип.
   status: number;
 
   constructor(status: number, message: string) {
@@ -31,7 +30,6 @@ export const apiClient = {
     return response.json();
   },
 
-  // ИСПРАВЛЕНИЕ: Используем unknown вместо any
   async post<T>(endpoint: string, body: unknown): Promise<T> {
     const response = await fetch(`${BASE_URL}${endpoint}`, {
       method: "POST",
