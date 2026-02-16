@@ -1,7 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: frontend
+  name: fronten
   labels:
     app: frontend
 spec:
@@ -17,6 +17,7 @@ spec:
       containers:
         - name: frontend
           image: ypvindor/frontend-service:v1
+          imagePullPolicy: Always
           ports:
             - containerPort: 80
 ---
