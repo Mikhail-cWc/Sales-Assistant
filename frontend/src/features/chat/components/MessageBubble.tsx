@@ -29,7 +29,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
         <div
           className={clsx(
             "w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-1",
-            isUser ? "bg-blue-600 text-white" : "bg-gray-200 text-gray-600",
+            isUser ? "bg-[#481173] text-white" : "bg-gray-200 text-gray-600",
             isError && "bg-red-100 text-red-600",
           )}
         >
@@ -41,7 +41,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
           className={clsx(
             "p-3 rounded-2xl text-sm leading-relaxed overflow-hidden",
             isUser
-              ? "bg-blue-600 text-white rounded-tr-sm"
+              ? "bg-[#cb11ab] text-white rounded-tr-sm" // Wildberries Primary
               : "bg-white border border-gray-200 text-gray-800 rounded-tl-sm shadow-sm",
             isError && "border-red-200 bg-red-50 text-red-800",
           )}

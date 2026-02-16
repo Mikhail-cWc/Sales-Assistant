@@ -23,7 +23,7 @@ export const ChatInput: React.FC = () => {
 
   return (
     <div className="p-4 border-t border-gray-100 bg-white">
-      <div className="flex items-end gap-2 bg-gray-50 border border-gray-200 rounded-xl p-2 focus-within:ring-2 focus-within:ring-blue-100 focus-within:border-blue-400 transition-all">
+      <div className="flex items-end gap-2 bg-gray-50 border border-gray-200 rounded-xl p-2 focus-within:ring-2 focus-within:ring-[#cb11ab]/20 focus-within:border-[#cb11ab] transition-all">
         <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -37,7 +37,7 @@ export const ChatInput: React.FC = () => {
         <button
           onClick={handleSend}
           disabled={!input.trim() || isSending}
-          className="p-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors mb-0.5"
+          className="p-2 rounded-lg bg-[#cb11ab] text-white hover:bg-[#481173] disabled:opacity-50 disabled:cursor-not-allowed transition-colors mb-0.5"
         >
           <SendHorizontal size={18} />
         </button>
