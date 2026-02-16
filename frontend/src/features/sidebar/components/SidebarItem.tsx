@@ -22,7 +22,7 @@ export const SidebarItem: React.FC<SidebarItemProps> = ({
       className={clsx(
         "group flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors",
         isActive
-          ? "bg-blue-50 text-blue-700"
+          ? "bg-[#cb11ab]/10 text-[#481173]" // Светло-фиолетовый фон
           : "text-gray-700 hover:bg-gray-100",
       )}
     >
@@ -30,7 +30,7 @@ export const SidebarItem: React.FC<SidebarItemProps> = ({
         size={18}
         className={clsx(
           "shrink-0",
-          isActive ? "text-blue-500" : "text-gray-400",
+          isActive ? "text-[#cb11ab]" : "text-gray-400", // Иконка Wildberries
         )}
       />
 

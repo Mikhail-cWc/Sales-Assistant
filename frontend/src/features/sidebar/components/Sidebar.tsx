@@ -23,7 +23,7 @@ export const Sidebar: React.FC = () => {
       <div className="p-4 border-b border-gray-100">
         <button
           onClick={() => createChat()}
-          className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg text-sm font-medium transition-colors"
+          className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-[#cb11ab] to-[#481173] hover:opacity-90 text-white py-2 px-4 rounded-lg text-sm font-medium transition-all shadow-md"
         >
           <Plus size={16} />
           Новый чат
