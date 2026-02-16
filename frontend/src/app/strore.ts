@@ -4,7 +4,6 @@ import type { Message, ChatPreview } from "./types";
 
 interface ApiDialogItem {
   dialogId: string;
-  title?: string;
 }
 
 interface ApiDialogsResponse {
@@ -20,6 +19,10 @@ interface ApiMessageItem {
 
 interface ApiMessagesResponse {
   messages?: ApiMessageItem[];
+}
+
+interface ApiCreateDialogResponse {
+  dialogId: string;
 }
 
 interface StreamChunk {
@@ -60,14 +63,46 @@ export const useChatStore = create<ChatState>((set, get) => ({
         "/v1/chat/dialogs?page_size=20",
       );
 
-      const safeChats: ChatPreview[] = (data.dialogs || []).map((chat) => ({
+      const initialChats: ChatPreview[] = (data.dialogs || []).map((chat) => ({
         dialogId: chat.dialogId,
-        title: chat.title || "Новый чат",
+        title: "Загрузка...",
       }));
-      set({ chats: safeChats });
+
+      set({ chats: initialChats, isLoadingChats: false });
+
+      initialChats.forEach(async (chat) => {
+        try {
+          const msgsData = await apiClient.get<ApiMessagesResponse>(
+            `/v1/chat/dialogs/${chat.dialogId}/messages?page_size=2`,
+          );
+
+          const userMessage = msgsData.messages?.find(
+            (msg) => msg.messageType === "MESSAGE_TYPE_USER",
+          );
+
+          if (userMessage && userMessage.content) {
+            const content = userMessage.content;
+            const newTitle =
+              content.slice(0, 30) + (content.length > 30 ? "..." : "");
+
+            set((state) => ({
+              chats: state.chats.map((c) =>
+                c.dialogId === chat.dialogId ? { ...c, title: newTitle } : c,
+              ),
+            }));
+          } else {
+            set((state) => ({
+              chats: state.chats.map((c) =>
+                c.dialogId === chat.dialogId ? { ...c, title: "Новый чат" } : c,
+              ),
+            }));
+          }
+        } catch (err) {
+          console.error(`Failed to fetch title for chat ${chat.dialogId}`, err);
+        }
+      });
     } catch (error) {
       console.error("Failed to load chats:", error);
-    } finally {
       set({ isLoadingChats: false });
     }
   },
@@ -103,8 +138,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   createChat: async () => {
     try {
-      // ИСПРАВЛЕНИЕ: Типизированный запрос
-      const newChat = await apiClient.post<ChatPreview>("/v1/chat/dialogs", {});
+      const newChatData = await apiClient.post<ApiCreateDialogResponse>(
+        "/v1/chat/dialogs",
+        {},
+      );
+
+      const newChat: ChatPreview = {
+        dialogId: newChatData.dialogId,
+        title: "Новый чат",
+      };
+
       set((state) => ({
         chats: [newChat, ...state.chats],
         currentChatId: newChat.dialogId,
@@ -134,18 +177,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   sendMessage: async (content) => {
-    const { currentChatId, messages, chats } = get();
+    const { currentChatId, messages } = get();
     if (!currentChatId) return;
 
     if (messages.length === 0) {
       const newTitle =
         content.slice(0, 30) + (content.length > 30 ? "..." : "");
-
-      set({
-        chats: chats.map((chat) =>
+      set((state) => ({
+        chats: state.chats.map((chat) =>
           chat.dialogId === currentChatId ? { ...chat, title: newTitle } : chat,
         ),
-      });
+      }));
     }
 
     const userMsg: Message = {
@@ -164,10 +206,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
       isStreaming: true,
     };
 
-    set({
-      messages: [...messages, userMsg, botMsg],
+    set((state) => ({
+      messages: [...state.messages, userMsg, botMsg],
       isSending: true,
-    });
+    }));
 
     try {
       const stream = apiClient.streamChat(
@@ -190,7 +232,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           const targetMsg = { ...currentMessages[targetMsgIndex] };
 
           if (chunk.chunk) {
-            targetMsg.content += chunk.chunk;
+            targetMsg.content = (targetMsg.content || "") + chunk.chunk;
           }
 
           if (chunk.completeMessage) {
