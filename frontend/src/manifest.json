@@ -1,10 +1,18 @@
 {
   "manifest_version": 3,
-  "name": "AI Chat Assistant",
+  "name": "AI Sales Assistant",
   "version": "1.0.0",
-  "action": {
-    "default_popup": "index.html"
+  "description": "Умный помощник для продаж",
+  "permissions": ["storage", "activeTab", "sidePanel"],
+  "host_permissions": ["http://158.160.195.18/*"],
+  "side_panel": {
+    "default_path": "index.html"
   },
-  "permissions": ["storage", "activeTab"],
-  "host_permissions": ["http://158.160.195.18/*"]
+  "action": {
+    "default_title": "Открыть ассистента"
+  },
+  "background": {
+    "service_worker": "src/background.ts",
+    "type": "module"
+  }
 }

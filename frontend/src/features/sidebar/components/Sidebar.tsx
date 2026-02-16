@@ -14,7 +14,6 @@ export const Sidebar: React.FC = () => {
     deleteChat,
   } = useChatStore();
 
-  // ИСПРАВЛЕНИЕ: Добавили loadChats в массив зависимостей
   useEffect(() => {
     loadChats();
   }, [loadChats]);
