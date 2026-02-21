@@ -11,6 +11,7 @@ interface MessageBubbleProps {
 export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
   const isUser = message.role === "user";
   const isError = message.isError;
+  const isStreaming = message.isStreaming;
 
   const formatTime = (timestamp?: number) => {
     if (!timestamp) return "";
@@ -47,36 +48,46 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
         {/* Пузырь сообщения */}
         <div
           className={clsx(
-            "px-3 py-2 rounded-2xl text-sm shadow-sm min-w-[80px]",
+            "px-3 py-2 rounded-2xl text-sm shadow-sm min-w-[80px] transition-all",
             isUser
               ? "bg-[#cb11ab] text-white rounded-tr-sm"
               : "bg-white border border-gray-200 text-gray-800 rounded-tl-sm",
             isError && "border-red-200 bg-red-50 text-red-800",
           )}
         >
-          <div className="flex flex-wrap items-end gap-x-2">
-            {/* Контент сообщения */}
-            {message.isStreaming && !message.content ? (
+          <div className="flex flex-col gap-1">
+            {/* Состояние 1: Полная тишина от бэка (ждем первый байт) */}
+            {isStreaming &&
+            (!message.content || message.content.trim() === "") ? (
               <div className="flex gap-1 h-5 items-center px-1">
                 <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
                 <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
                 <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"></span>
               </div>
             ) : (
-              <div className="prose prose-sm max-w-none break-words dark:prose-invert prose-p:m-0 prose-p:leading-snug">
+              <div
+                className={clsx(
+                  "prose prose-sm max-w-none break-words dark:prose-invert prose-p:m-0 prose-p:leading-snug",
+                  // Добавляем мигающий курсор в конце, пока идет загрузка
+                  message.isStreaming &&
+                    "after:content-['●'] after:ml-1 after:text-[#cb11ab] after:animate-pulse",
+                )}
+              >
                 <ReactMarkdown>{message.content}</ReactMarkdown>
               </div>
             )}
 
             {/* Время */}
-            <span
-              className={clsx(
-                "text-[10px] leading-none ml-auto pt-1",
-                isUser ? "text-purple-200" : "text-gray-400",
-              )}
-            >
-              {formatTime(message.timestamp)}
-            </span>
+            <div className="flex justify-end">
+              <span
+                className={clsx(
+                  "text-[10px] leading-none pt-1",
+                  isUser ? "text-purple-200" : "text-gray-400",
+                )}
+              >
+                {formatTime(message.timestamp)}
+              </span>
+            </div>
           </div>
         </div>
       </div>

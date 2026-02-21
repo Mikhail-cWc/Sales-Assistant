@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: ypvindor/frontend-service:v1
+          image: ypvindor/frontend-service:v4
           imagePullPolicy: Always
           ports:
             - containerPort: 80

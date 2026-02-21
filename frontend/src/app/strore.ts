@@ -177,18 +177,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   sendMessage: async (content) => {
-    const { currentChatId, messages } = get();
+    const { currentChatId } = get();
     if (!currentChatId) return;
-
-    if (messages.length === 0) {
-      const newTitle =
-        content.slice(0, 30) + (content.length > 30 ? "..." : "");
-      set((state) => ({
-        chats: state.chats.map((chat) =>
-          chat.dialogId === currentChatId ? { ...chat, title: newTitle } : chat,
-        ),
-      }));
-    }
 
     const userMsg: Message = {
       id: Date.now().toString(),
@@ -197,9 +187,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
       timestamp: Date.now(),
     };
 
-    const botMsgId = "temp-bot-" + Date.now();
+    const initialBotId = "temp-bot-" + Date.now();
+
     const botMsg: Message = {
-      id: botMsgId,
+      id: initialBotId,
       role: "bot",
       content: "",
       timestamp: Date.now() + 1,
@@ -211,6 +202,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       isSending: true,
     }));
 
+    let activeBotId = initialBotId;
+
     try {
       const stream = apiClient.streamChat(
         `/v1/chat/dialogs/${currentChatId}/messages`,
@@ -221,39 +214,58 @@ export const useChatStore = create<ChatState>((set, get) => ({
       );
 
       for await (const chunk of stream as AsyncIterable<StreamChunk>) {
-        set((state) => {
-          const currentMessages = [...state.messages];
-          const targetMsgIndex = currentMessages.findIndex(
-            (m) => m.id === botMsgId,
-          );
+        if (chunk.chunk && chunk.chunk.length > 0) {
+          set((state) => {
+            const currentMessages = [...state.messages];
+            const targetMsgIndex = currentMessages.findIndex(
+              (m) => m.id === activeBotId,
+            );
 
-          if (targetMsgIndex === -1) return state;
+            if (targetMsgIndex === -1) return state;
 
-          const targetMsg = { ...currentMessages[targetMsgIndex] };
+            const targetMsg = { ...currentMessages[targetMsgIndex] };
 
-          if (chunk.chunk) {
             targetMsg.content = (targetMsg.content || "") + chunk.chunk;
-          }
 
-          if (chunk.completeMessage) {
-            targetMsg.id = chunk.completeMessage.messageId;
+            currentMessages[targetMsgIndex] = targetMsg;
+            return { messages: currentMessages };
+          });
+        }
+
+        if (
+          chunk.completeMessage &&
+          chunk.completeMessage.messageType === "MESSAGE_TYPE_ASSISTANT"
+        ) {
+          set((state) => {
+            const currentMessages = [...state.messages];
+            const targetMsgIndex = currentMessages.findIndex(
+              (m) => m.id === activeBotId,
+            );
+
+            if (targetMsgIndex === -1) return state;
+
+            const targetMsg = { ...currentMessages[targetMsgIndex] };
+            targetMsg.id = chunk.completeMessage!.messageId;
+
             targetMsg.isStreaming = false;
-          }
 
-          currentMessages[targetMsgIndex] = targetMsg;
-          return { messages: currentMessages };
-        });
+            currentMessages[targetMsgIndex] = targetMsg;
+            return { messages: currentMessages };
+          });
+
+          activeBotId = chunk.completeMessage.messageId;
+        }
       }
     } catch (error) {
       console.error("Stream error:", error);
       set((state) => ({
         messages: state.messages.map((m) =>
-          m.id === botMsgId
+          m.id === activeBotId
             ? {
                 ...m,
                 isStreaming: false,
                 isError: true,
-                content: "Ошибка отправки",
+                content: m.content || "Ошибка отправки",
               }
             : m,
         ),
