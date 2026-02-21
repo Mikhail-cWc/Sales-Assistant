@@ -4,12 +4,6 @@ from typing import Optional
 
 
 def setup_logging(level: Optional[str] = None) -> None:
-    """
-    Настраивает логирование для приложения.
-
-    :param level: Уровень логирования (DEBUG, INFO, WARNING, ERROR, CRITICAL)
-                  Если не указан, берется из переменной окружения LOG_LEVEL или INFO
-    """
     if level is None:
         import os
 
