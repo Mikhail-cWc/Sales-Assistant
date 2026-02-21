@@ -73,28 +73,35 @@ export const apiClient = {
       const { done, value } = await reader.read();
       if (done) break;
 
-      const chunk = decoder.decode(value, { stream: true });
-      buffer += chunk;
+      buffer += decoder.decode(value, { stream: true });
 
-      let boundary = buffer.indexOf("}");
-      while (boundary !== -1) {
-        const potentialJson = buffer.slice(0, boundary + 1);
-        try {
-          const start = potentialJson.indexOf("{");
-          if (start !== -1) {
-            const jsonStr = potentialJson.slice(start);
-            const data = JSON.parse(jsonStr);
-            yield data;
-            buffer = buffer.slice(boundary + 1);
-            boundary = buffer.indexOf("}");
-          } else {
-            buffer = buffer.slice(boundary + 1);
-            boundary = buffer.indexOf("}");
+      let depth = 0;
+      let start = -1;
+      let lastValidIndex = -1;
+
+      for (let i = 0; i < buffer.length; i++) {
+        if (buffer[i] === "{") {
+          if (depth === 0) start = i;
+          depth++;
+        } else if (buffer[i] === "}") {
+          depth--;
+          if (depth === 0 && start !== -1) {
+            const jsonStr = buffer.slice(start, i + 1);
+            lastValidIndex = i;
+            start = -1;
+
+            try {
+              const data = JSON.parse(jsonStr);
+              yield data;
+            } catch (e) {
+              console.log(e);
+            }
           }
-        } catch {
-          // ИСПРАВЛЕНИЕ: Убрали переменную (e)
-          boundary = buffer.indexOf("}", boundary + 1);
         }
+      }
+
+      if (lastValidIndex !== -1) {
+        buffer = buffer.slice(lastValidIndex + 1);
       }
     }
   },
