@@ -66,7 +66,6 @@ services:
       EMBEDDINGS_MAX_RETRIES: ${EMBEDDINGS_MAX_RETRIES:-3}
       EMBEDDINGS_VECTOR_SIZE: ${EMBEDDINGS_VECTOR_SIZE:-1536}
       
-      # Qdrant. Use service name in Docker network
       QDRANT_URL: http://qdrant:6333
       
       # RAG Configuration
