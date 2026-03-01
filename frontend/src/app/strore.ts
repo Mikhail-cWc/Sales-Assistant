@@ -2,6 +2,9 @@ import { create } from "zustand";
 import { apiClient } from "../shared/api/client";
 import type { Message, ChatPreview } from "./types";
 
+/**
+ * Структуры описывают ответы, которые мы ожидаем от backend 
+ */
 interface ApiDialogItem {
   dialogId: string;
 }
@@ -33,13 +36,16 @@ interface StreamChunk {
   };
 }
 
+/**
+ * Структура состояния хранилища
+ */
 interface ChatState {
-  chats: ChatPreview[];
-  currentChatId: string | null;
-  messages: Message[];
-  isLoadingChats: boolean;
-  isLoadingMessages: boolean;
-  isSending: boolean;
+  chats: ChatPreview[];         // список всех чатов
+  currentChatId: string | null; // активный чат
+  messages: Message[];          // сообщение в текущем чате
+  isLoadingChats: boolean;      // спинер загрузки чатов
+  isLoadingMessages: boolean;   // спинер загрузки чата
+  isSending: boolean;           // блокировка отправки при стриминге
 
   loadChats: () => Promise<void>;
   selectChat: (chatId: string) => Promise<void>;
@@ -56,13 +62,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
   isLoadingMessages: false,
   isSending: false,
 
+  /**
+   * Загрузка списка чатов
+   * Сначала получаем ID диалогов, затем для каждого из них 
+   * получаем заголовок в виде первого сообщения.
+   */
   loadChats: async () => {
     set({ isLoadingChats: true });
     try {
       const data = await apiClient.get<ApiDialogsResponse>(
         "/v1/chat/dialogs?page_size=20",
       );
-
+      
+      // Создаём пустые чаты
       const initialChats: ChatPreview[] = (data.dialogs || []).map((chat) => ({
         dialogId: chat.dialogId,
         title: "Загрузка...",
@@ -70,12 +82,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
       set({ chats: initialChats, isLoadingChats: false });
 
+      // Запрашиваем заголовки для каждого чата
       initialChats.forEach(async (chat) => {
         try {
           const msgsData = await apiClient.get<ApiMessagesResponse>(
             `/v1/chat/dialogs/${chat.dialogId}/messages?page_size=2`,
           );
-
+          
+          // Ищем первое сообщение пользователя
           const userMessage = msgsData.messages?.find(
             (msg) => msg.messageType === "MESSAGE_TYPE_USER",
           );
@@ -84,7 +98,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             const content = userMessage.content;
             const newTitle =
               content.slice(0, 30) + (content.length > 30 ? "..." : "");
-
+            
             set((state) => ({
               chats: state.chats.map((c) =>
                 c.dialogId === chat.dialogId ? { ...c, title: newTitle } : c,
@@ -107,6 +121,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
+  /**
+   * Выбор чата и загрузка истории сообщений
+   * @param chatId - ID чата
+   */
   selectChat: async (chatId) => {
     set({ currentChatId: chatId, messages: [], isLoadingMessages: true });
 
@@ -114,7 +132,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const data = await apiClient.get<ApiMessagesResponse>(
         `/v1/chat/dialogs/${chatId}/messages?page_size=50`,
       );
-
+      // Сериализуем ответ от сервера в Message
       const normalizedMessages: Message[] = (data.messages || []).map(
         (msg) => ({
           id: msg.id || Math.random().toString(),
@@ -125,7 +143,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
             : Date.now(),
         }),
       );
-
+      
+      // Сортируем от старых к новым
       normalizedMessages.sort((a, b) => a.timestamp - b.timestamp);
 
       set({ messages: normalizedMessages });
@@ -136,6 +155,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
+  /**
+   * Создание нового пустого чата
+   */
   createChat: async () => {
     try {
       const newChatData = await apiClient.post<ApiCreateDialogResponse>(
@@ -148,6 +170,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         title: "Новый чат",
       };
 
+      // Добавление чата в начала списка и установку его текущим
       set((state) => ({
         chats: [newChat, ...state.chats],
         currentChatId: newChat.dialogId,
@@ -158,16 +181,26 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
+  /**
+   * Удаление чата с использованием "Оптимистического обновления".
+   * Сначала удаляем из интерфейса, потом пробуем удалить на сервере.
+   * @param chatId - ID чата
+   */
   deleteChat: async (chatId) => {
+    // делаем snapshot
     const previousChats = get().chats;
     const previousId = get().currentChatId;
 
+    // удаляем чат, для быстрого отклика
     set((state) => ({
       chats: state.chats.filter((c) => c.dialogId !== chatId),
       currentChatId:
         state.currentChatId === chatId ? null : state.currentChatId,
     }));
 
+    /**
+     * Пробуем удалить на сервере, иначе делаем Rollback
+     */
     try {
       await apiClient.delete(`/v1/chat/dialogs/${chatId}`);
     } catch (error) {
