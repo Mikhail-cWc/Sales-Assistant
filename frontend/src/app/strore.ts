@@ -209,10 +209,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
+  /**
+   * Отправка сообщения и обработка потокового ответа
+   */
   sendMessage: async (content) => {
     const { currentChatId } = get();
     if (!currentChatId) return;
 
+    // Создаём сообщение
     const userMsg: Message = {
       id: Date.now().toString(),
       role: "user",
@@ -220,8 +224,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       timestamp: Date.now(),
     };
 
+    // Создаём пустое сообщение, которое будет дописано из потокового ответа
     const initialBotId = "temp-bot-" + Date.now();
-
     const botMsg: Message = {
       id: initialBotId,
       role: "bot",
@@ -238,6 +242,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     let activeBotId = initialBotId;
 
     try {
+      // Инициализируем стриминг
       const stream = apiClient.streamChat(
         `/v1/chat/dialogs/${currentChatId}/messages`,
         {
@@ -246,7 +251,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
         },
       );
 
+      // Читаем поток
       for await (const chunk of stream as AsyncIterable<StreamChunk>) {
+        // Если в чанке есть текст дописываем его в наше пустое сообщение
         if (chunk.chunk && chunk.chunk.length > 0) {
           set((state) => {
             const currentMessages = [...state.messages];
@@ -265,6 +272,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           });
         }
 
+        // Если пришёл объект финализации прекращаем стриминг и сохраняем реальный ID
         if (
           chunk.completeMessage &&
           chunk.completeMessage.messageType === "MESSAGE_TYPE_ASSISTANT"
@@ -278,7 +286,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             if (targetMsgIndex === -1) return state;
 
             const targetMsg = { ...currentMessages[targetMsgIndex] };
-            targetMsg.id = chunk.completeMessage!.messageId;
+            targetMsg.id = chunk.completeMessage!.messageId; // Меняем временный ID на постоянный
 
             targetMsg.isStreaming = false;
 
@@ -286,11 +294,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
             return { messages: currentMessages };
           });
 
-          activeBotId = chunk.completeMessage.messageId;
+          activeBotId = chunk.completeMessage.messageId; // Обновляем ID для поиска в следующих итерациях
         }
       }
     } catch (error) {
       console.error("Stream error:", error);
+      // При ошибке помечаем сообщение как ошибочное
       set((state) => ({
         messages: state.messages.map((m) =>
           m.id === activeBotId
