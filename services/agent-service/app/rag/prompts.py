@@ -18,7 +18,6 @@ def format_document(doc: Document, index: int) -> str:
     metadata = doc.metadata
 
     source = metadata.get("source", "Неизвестный источник")
-    source_url = metadata.get("source_url", "")
     section_title = metadata.get("section_title", "")
 
     parts = [f"[Документ {index + 1}]"]
@@ -27,10 +26,6 @@ def format_document(doc: Document, index: int) -> str:
         parts.append(f"Раздел: {section_title}")
 
     parts.append(f"Источник: {source}")
-
-    if source_url:
-        parts.append(f"URL: {source_url}")
-
     parts.append(f"\nСодержание:\n{content}")
 
     return "\n".join(parts)
