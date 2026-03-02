@@ -10,6 +10,7 @@ from qdrant_client.models import (
     Distance,
     FieldCondition,
     Filter,
+    MatchAny,
     MatchValue,
     PointStruct,
     ScoredPoint,
@@ -89,19 +90,12 @@ class QdrantVectorStoreManager(VectorStoreManager):
 
         conditions = []
         for key, value in filter_dict.items():
-            conditions.append(
-                FieldCondition(
-                    key=key,
-                    match=MatchValue(value=value),
-                )
-            )
+            if isinstance(value, list):
+                conditions.append(FieldCondition(key=key, match=MatchAny(any=value)))
+            else:
+                conditions.append(FieldCondition(key=key, match=MatchValue(value=value)))
 
-        if len(conditions) == 1:
-            return Filter(must=conditions)
-        elif len(conditions) > 1:
-            return Filter(must=conditions)
-        else:
-            return None
+        return Filter(must=conditions) if conditions else None
 
     async def search_by_vector(
         self,
