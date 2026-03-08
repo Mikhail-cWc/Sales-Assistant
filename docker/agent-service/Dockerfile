@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM cr.yandex/mirror/io/docker/python:3.11-slim
 
 WORKDIR /app
 

@@ -83,6 +83,12 @@ build_chat_service_docker: build_chat_service_linux
 upload_chat_service_docker: build_chat_service_docker
 	docker push "cr.yandex/$(DOCKER_REGISTRY)/chat-service:$(VER)"
 
+build_rag_service_docker:
+	docker build -f services/rag-service/Dockerfile . -t "cr.yandex/$(DOCKER_REGISTRY)/rag-service:$(VER)" --platform linux/amd64
+
+upload_rag_service_docker: build_rag_service_docker
+	docker push "cr.yandex/$(DOCKER_REGISTRY)/rag-service:$(VER)"
+
 chat_service: build_chat_service_docker upload_chat_service_docker
 
 build_agent_service_docker:
