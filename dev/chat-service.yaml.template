@@ -10,7 +10,6 @@ database:
   port: {database_port}
   user: "{database_user}"
   password: "{database_password}"
-  password_file: "{database_password_file}"
   name: "{database_name}"
   ssl_mode: "{database_ssl_mode}"
   migrations_path: "{database_migrations_path}"
