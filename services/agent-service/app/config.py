@@ -68,6 +68,31 @@ class LangfuseConfig:
 
 
 @dataclass
+class WBConfig:
+    """Конфигурация WB General API инструмента новостей."""
+
+    api_token: str
+    base_url: str
+    timeout_seconds: int
+    max_retries: int
+    retry_base_delay_seconds: float
+    retry_max_delay_seconds: float
+    enabled: bool
+
+
+@dataclass
+class WBAnalyticsConfig:
+    """Конфигурация WB Analytics API инструмента."""
+
+    analytics_api_token: str
+    timeout_seconds: int
+    max_retries: int
+    retry_base_delay_seconds: float
+    retry_max_delay_seconds: float
+    enabled: bool
+
+
+@dataclass
 class Config:
     """Общая конфигурация сервиса."""
 
@@ -77,6 +102,8 @@ class Config:
     rag: RAGConfig
     grpc: GRPCConfig
     langfuse: LangfuseConfig
+    wb: WBConfig
+    wb_analytics: WBAnalyticsConfig
 
     @classmethod
     def _load_yaml_config(cls) -> dict[str, Any]:
@@ -157,6 +184,8 @@ class Config:
         rag_config = yaml_config["rag"]
         grpc_config = yaml_config["grpc"]
         langfuse_config = yaml_config["langfuse"]
+        wb_config = yaml_config["wb"]
+        wb_analytics_config = yaml_config["wb_analytics"]
 
         return cls(
             llm=LLMConfig(
@@ -194,5 +223,34 @@ class Config:
                 public_key=cls._resolve_value(langfuse_config["public_key"], str) or None,
                 host=cls._resolve_value(langfuse_config["host"], str),
                 enabled=cls._resolve_value(langfuse_config["enabled"], bool),
+            ),
+            wb=WBConfig(
+                api_token=cls._resolve_value(wb_config["api_token"], str),
+                base_url=cls._resolve_value(wb_config["base_url"], str),
+                timeout_seconds=cls._resolve_value(wb_config["timeout_seconds"], int),
+                max_retries=cls._resolve_value(wb_config["max_retries"], int),
+                retry_base_delay_seconds=cls._resolve_value(
+                    wb_config["retry_base_delay_seconds"], float
+                ),
+                retry_max_delay_seconds=cls._resolve_value(
+                    wb_config["retry_max_delay_seconds"], float
+                ),
+                enabled=cls._resolve_value(wb_config["enabled"], bool),
+            ),
+            wb_analytics=WBAnalyticsConfig(
+                analytics_api_token=cls._resolve_value(
+                    wb_analytics_config["analytics_api_token"], str
+                ),
+                timeout_seconds=cls._resolve_value(
+                    wb_analytics_config["timeout_seconds"], int
+                ),
+                max_retries=cls._resolve_value(wb_analytics_config["max_retries"], int),
+                retry_base_delay_seconds=cls._resolve_value(
+                    wb_analytics_config["retry_base_delay_seconds"], float
+                ),
+                retry_max_delay_seconds=cls._resolve_value(
+                    wb_analytics_config["retry_max_delay_seconds"], float
+                ),
+                enabled=cls._resolve_value(wb_analytics_config["enabled"], bool),
             ),
         )
