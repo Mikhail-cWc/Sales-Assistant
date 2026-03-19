@@ -36,3 +36,20 @@ langfuse:
   public_key: "{{ env('LANGFUSE_PUBLIC_KEY', '') }}"
   host: "{{ env('LANGFUSE_BASE_URL', 'http://langfuse-web:3000') }}"
   enabled: "{{ env('LANGFUSE_ENABLED', 'true') }}"
+
+wb:
+  api_token: "{{ env('WB_API_TOKEN', '') }}"
+  base_url: "{{ env('WB_API_BASE_URL', 'https://common-api.wildberries.ru') }}"
+  timeout_seconds: "{{ env('WB_TIMEOUT_SECONDS', '20') }}"
+  max_retries: "{{ env('WB_MAX_RETRIES', '3') }}"
+  retry_base_delay_seconds: "{{ env('WB_RETRY_BASE_DELAY_SECONDS', '1.0') }}"
+  retry_max_delay_seconds: "{{ env('WB_RETRY_MAX_DELAY_SECONDS', '30.0') }}"
+  enabled: "{{ env('WB_NEWS_TOOL_ENABLED', 'false') }}"
+
+wb_analytics:
+  analytics_api_token: "{{ env('WB_ANALYTICS_API_TOKEN', '') }}"
+  timeout_seconds: "{{ env('WB_ANALYTICS_TIMEOUT_SECONDS', '30') }}"
+  max_retries: "{{ env('WB_ANALYTICS_MAX_RETRIES', '3') }}"
+  retry_base_delay_seconds: "{{ env('WB_ANALYTICS_RETRY_BASE_DELAY_SECONDS', '1.0') }}"
+  retry_max_delay_seconds: "{{ env('WB_ANALYTICS_RETRY_MAX_DELAY_SECONDS', '30.0') }}"
+  enabled: "{{ env('WB_ANALYTICS_TOOL_ENABLED', 'false') }}"
