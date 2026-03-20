@@ -4,12 +4,13 @@ server:
 
 chat:
   context_size: {chat_context_size}
+  jwt_secret_path: "{jwt_secret_path}"
 
 database:
   host: "{database_host}"
   port: {database_port}
   user: "{database_user}"
-  password: "{database_password}"
+  password_path: "{database_password_path}"
   name: "{database_name}"
   ssl_mode: "{database_ssl_mode}"
   migrations_path: "{database_migrations_path}"

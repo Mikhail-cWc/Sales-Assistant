@@ -11,9 +11,12 @@ import (
 	"sales-assistant/internal/database"
 	"sales-assistant/internal/grpcutil"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/chat"
@@ -23,6 +26,7 @@ import (
 type mockSendMessageServer struct {
 	chat.ChatService_SendMessageServer
 	sentMessages []*chat.SendMessageResponse
+	ctx          context.Context
 }
 
 func (m *mockSendMessageServer) Send(resp *chat.SendMessageResponse) error {
@@ -31,7 +35,7 @@ func (m *mockSendMessageServer) Send(resp *chat.SendMessageResponse) error {
 }
 
 func (m *mockSendMessageServer) Context() context.Context {
-	return context.Background()
+	return m.ctx
 }
 
 func TestChatService(t *testing.T) {
@@ -70,9 +74,15 @@ func TestChatService(t *testing.T) {
 	_, err = db.ExecContext(ctx, "TRUNCATE TABLE messages CASCADE")
 	require.NoError(t, err)
 
-	logger := zap.NewNop().Sugar()
+	// Start mock agent server
+	mockAgentServer, err := StartMockAgentServer(ctx, "localhost:50052")
+	require.NoError(t, err)
+	defer mockAgentServer.Stop()
 
-	service := NewService(db, grpcutil.GRPCConfig{Address: "localhost:50052"}, logger, 0)
+	logger := zap.NewNop().Sugar()
+	auth := NewAuthConfig("test-secret-key")
+
+	service := NewService(db, grpcutil.GRPCConfig{Address: "localhost:50052"}, logger, 0, auth)
 
 	t.Run("CreateDialog", func(t *testing.T) {
 		testCreateDialog(t, ctx, service)
@@ -100,10 +110,19 @@ func TestChatService(t *testing.T) {
 
 	t.Run("ListMessagesWithPagination", func(t *testing.T) {
 		testListMessagesWithPagination(t, ctx, service, db)
+
+		t.Run("UnauthorizedAccess", func(t *testing.T) {
+			testUnauthorizedAccess(t, ctx, service)
+		})
+
+		t.Run("UserIsolation", func(t *testing.T) {
+			testUserIsolation(t, ctx, service, db)
+		})
 	})
 }
 
 func testCreateDialog(t *testing.T, ctx context.Context, service *Service) {
+	ctx = createAuthContext(ctx, "test-user-1")
 	resp, err := service.CreateDialog(ctx, &emptypb.Empty{})
 	require.NoError(t, err)
 	require.NotEmpty(t, resp.DialogId)
@@ -117,6 +136,7 @@ func testListDialogs(t *testing.T, ctx context.Context, service *Service, db *da
 	_, err := db.ExecContext(ctx, "TRUNCATE TABLE dialogs CASCADE")
 	require.NoError(t, err, "Failed to clear dialogs")
 
+	ctx = createAuthContext(ctx, "test-user-1")
 	dialogIDs := make([]string, 3)
 	for i := 0; i < 3; i++ {
 		resp, err := service.CreateDialog(ctx, &emptypb.Empty{})
@@ -142,6 +162,7 @@ func testListDialogsWithPagination(t *testing.T, ctx context.Context, service *S
 	_, err := db.ExecContext(ctx, "TRUNCATE TABLE dialogs CASCADE")
 	require.NoError(t, err, "Failed to clear dialogs")
 
+	ctx = createAuthContext(ctx, "test-user-1")
 	dialogIDs := make([]string, 15)
 	for i := 0; i < 15; i++ {
 		resp, err := service.CreateDialog(ctx, &emptypb.Empty{})
@@ -214,6 +235,7 @@ func testListDialogsWithPagination(t *testing.T, ctx context.Context, service *S
 }
 
 func testDeleteDialog(t *testing.T, ctx context.Context, service *Service) {
+	ctx = createAuthContext(ctx, "test-user-1")
 	createResp, err := service.CreateDialog(ctx, &emptypb.Empty{})
 	require.NoError(t, err)
 
@@ -229,11 +251,13 @@ func testDeleteDialog(t *testing.T, ctx context.Context, service *Service) {
 }
 
 func testSendMessage(t *testing.T, ctx context.Context, service *Service) {
+	ctx = createAuthContext(ctx, "test-user-1")
 	createResp, err := service.CreateDialog(ctx, &emptypb.Empty{})
 	require.NoError(t, err)
 
 	mockServer := &mockSendMessageServer{
 		sentMessages: make([]*chat.SendMessageResponse, 0),
+		ctx:          ctx,
 	}
 
 	req := &chat.SendMessageRequest{
@@ -275,11 +299,13 @@ func testSendMessage(t *testing.T, ctx context.Context, service *Service) {
 }
 
 func testListMessages(t *testing.T, ctx context.Context, service *Service, db *database.DB) {
+	ctx = createAuthContext(ctx, "test-user-1")
 	createResp, err := service.CreateDialog(ctx, &emptypb.Empty{})
 	require.NoError(t, err)
 
 	mockServer := &mockSendMessageServer{
 		sentMessages: make([]*chat.SendMessageResponse, 0),
+		ctx:          ctx,
 	}
 
 	req1 := &chat.SendMessageRequest{
@@ -293,6 +319,7 @@ func testListMessages(t *testing.T, ctx context.Context, service *Service, db *d
 
 	mockServer2 := &mockSendMessageServer{
 		sentMessages: make([]*chat.SendMessageResponse, 0),
+		ctx:          ctx,
 	}
 
 	req2 := &chat.SendMessageRequest{
@@ -335,12 +362,14 @@ func testListMessagesWithPagination(t *testing.T, ctx context.Context, service *
 	_, err := db.ExecContext(ctx, "TRUNCATE TABLE messages CASCADE")
 	require.NoError(t, err)
 
+	ctx = createAuthContext(ctx, "test-user-1")
 	createResp, err := service.CreateDialog(ctx, &emptypb.Empty{})
 	require.NoError(t, err)
 
 	for i := 0; i < 12; i++ {
 		mockServer := &mockSendMessageServer{
 			sentMessages: make([]*chat.SendMessageResponse, 0),
+			ctx:          ctx,
 		}
 
 		req := &chat.SendMessageRequest{
@@ -444,4 +473,103 @@ func getEnv(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// createAuthContext creates a context with a valid JWT token for the given user ID
+func createAuthContext(ctx context.Context, userID string) context.Context {
+	secret := "test-secret-key"
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"user_id": userID,
+		"exp":     time.Now().Add(time.Hour).Unix(),
+	})
+	tokenString, err := token.SignedString([]byte(secret))
+	if err != nil {
+		panic(err)
+	}
+	return WithAuthorizationHeader(ctx, tokenString)
+}
+
+func testUnauthorizedAccess(t *testing.T, ctx context.Context, service *Service) {
+	// Test CreateDialog without authorization header
+	_, err := service.CreateDialog(ctx, &emptypb.Empty{})
+	require.Error(t, err)
+	require.Equal(t, codes.Unauthenticated, status.Code(err))
+
+	// Test ListDialogs without authorization header
+	_, err = service.ListDialogs(ctx, &chat.ListDialogsRequest{
+		PageSize: 10,
+	})
+	require.Error(t, err)
+	require.Equal(t, codes.Unauthenticated, status.Code(err))
+
+	// Test DeleteDialog without authorization header
+	_, err = service.DeleteDialog(ctx, &chat.DeleteDialogRequest{
+		DialogId: uuid.NewString(),
+	})
+	require.Error(t, err)
+	require.Equal(t, codes.Unauthenticated, status.Code(err))
+
+	// Test SendMessage without authorization header
+	mockServer := &mockSendMessageServer{
+		sentMessages: make([]*chat.SendMessageResponse, 0),
+		ctx:          ctx,
+	}
+	req := &chat.SendMessageRequest{
+		DialogId:    uuid.NewString(),
+		Content:     "Hello",
+		MessageType: message.MessageType_MESSAGE_TYPE_USER,
+	}
+	err = service.SendMessage(req, mockServer)
+	require.Error(t, err)
+	require.Equal(t, codes.Unauthenticated, status.Code(err))
+}
+
+func testUserIsolation(t *testing.T, ctx context.Context, service *Service, db *database.DB) {
+	_, err := db.ExecContext(ctx, "TRUNCATE TABLE dialogs CASCADE")
+	require.NoError(t, err, "Failed to clear dialogs")
+
+	// Create dialog for user1
+	ctx1 := createAuthContext(ctx, "user-1")
+	dialog1, err := service.CreateDialog(ctx1, &emptypb.Empty{})
+	require.NoError(t, err)
+
+	// Create dialog for user2
+	ctx2 := createAuthContext(ctx, "user-2")
+	dialog2, err := service.CreateDialog(ctx2, &emptypb.Empty{})
+	require.NoError(t, err)
+
+	// User1 should only see their own dialog
+	resp1, err := service.ListDialogs(ctx1, &chat.ListDialogsRequest{
+		PageSize: 10,
+	})
+	require.NoError(t, err)
+	require.Len(t, resp1.Dialogs, 1)
+	require.Equal(t, dialog1.DialogId, resp1.Dialogs[0].DialogId)
+
+	// User2 should only see their own dialog
+	resp2, err := service.ListDialogs(ctx2, &chat.ListDialogsRequest{
+		PageSize: 10,
+	})
+	require.NoError(t, err)
+	require.Len(t, resp2.Dialogs, 1)
+	require.Equal(t, dialog2.DialogId, resp2.Dialogs[0].DialogId)
+
+	// User1 should not be able to delete user2's dialog
+	_, err = service.DeleteDialog(ctx1, &chat.DeleteDialogRequest{
+		DialogId: dialog2.DialogId,
+	})
+	require.Error(t, err)
+
+	// User2 should be able to delete their own dialog
+	_, err = service.DeleteDialog(ctx2, &chat.DeleteDialogRequest{
+		DialogId: dialog2.DialogId,
+	})
+	require.NoError(t, err)
+
+	// Verify user2's dialog is deleted
+	resp2After, err := service.ListDialogs(ctx2, &chat.ListDialogsRequest{
+		PageSize: 10,
+	})
+	require.NoError(t, err)
+	require.Len(t, resp2After.Dialogs, 0)
 }

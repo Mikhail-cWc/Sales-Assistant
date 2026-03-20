@@ -59,6 +59,15 @@ variable "port" {
   default = 50051
 }
 
+variable "chat" {
+  type = object({
+    context_size = number
+  })
+  default = {
+    context_size = 10
+  }
+}
+
 variable "agent_llm" {
   type = object({
     api_key     = string

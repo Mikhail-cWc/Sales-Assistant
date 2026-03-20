@@ -7,11 +7,14 @@ PG_PASSWORD ?= pgpassword
 SERVER_HOST ?= localhost
 SERVER_PORT ?= 50051
 DATABASE_HOST ?= localhost
-DATABASE_PORT ?= 5432
+DATABASE_PORT ?= 9432
 DATABASE_NAME ?= postgres
 DATABASE_SSL_MODE ?= disable
 DATABASE_MIGRATIONS_PATH ?= ../database/migrations
+DATABASE_PASSWORD_PATH ?= $(GENERATED_DIR)/db.password
 CHAT_CONTEXT_SIZE ?= 10
+JWT_SECRET ?= $(shell openssl rand -hex 32)
+JWT_SECRET_PATH ?= $(GENERATED_DIR)/jwt.secret
 AGENT_ADDRESS ?= localhost:50052
 AGENT_TLS_ENABLED ?= false
 AGENT_CERT_FILE ?= ""
@@ -29,21 +32,24 @@ generate-db-env:
 	@echo "+ $@"
 	echo "POSTGRES_USER=$(PG_USER)" > $(GENERATED_DIR)/db.env
 	echo "POSTGRES_PASSWORD=$(PG_PASSWORD)" >> $(GENERATED_DIR)/db.env
+	echo $(PG_PASSWORD) > $(DATABASE_PASSWORD_PATH)
 
 generate-config:
 	@echo "+ $@"
 	mkdir -p $(GENERATED_DIR)
+	echo $(JWT_SECRET) > $(GENERATED_DIR)/jwt.secret
 	cp chat-service.yaml.template $(GENERATED_DIR)/chat-service.yaml
 	sed -i.bak "s/{server_host}/$(SERVER_HOST)/g" $(GENERATED_DIR)/chat-service.yaml
 	sed -i.bak "s/{server_port}/$(SERVER_PORT)/g" $(GENERATED_DIR)/chat-service.yaml
 	sed -i.bak "s/{database_host}/$(DATABASE_HOST)/g" $(GENERATED_DIR)/chat-service.yaml
 	sed -i.bak "s/{database_port}/$(DATABASE_PORT)/g" $(GENERATED_DIR)/chat-service.yaml
 	sed -i.bak "s/{database_user}/$(PG_USER)/g" $(GENERATED_DIR)/chat-service.yaml
-	sed -i.bak "s/{database_password}/$(PG_PASSWORD)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s|{database_password_path}|$(abspath $(DATABASE_PASSWORD_PATH))|g" $(GENERATED_DIR)/chat-service.yaml
 	sed -i.bak "s/{database_name}/$(DATABASE_NAME)/g" $(GENERATED_DIR)/chat-service.yaml
 	sed -i.bak "s/{database_ssl_mode}/$(DATABASE_SSL_MODE)/g" $(GENERATED_DIR)/chat-service.yaml
 	sed -i.bak "s|{database_migrations_path}|$(abspath $(DATABASE_MIGRATIONS_PATH))|g" $(GENERATED_DIR)/chat-service.yaml
 	sed -i.bak "s/{chat_context_size}/$(CHAT_CONTEXT_SIZE)/g" $(GENERATED_DIR)/chat-service.yaml
+	sed -i.bak "s|{jwt_secret_path}|$(abspath $(JWT_SECRET_PATH))|g" $(GENERATED_DIR)/chat-service.yaml
 	sed -i.bak "s/{agent_address}/$(AGENT_ADDRESS)/g" $(GENERATED_DIR)/chat-service.yaml
 	sed -i.bak "s/{agent_tls_enabled}/$(AGENT_TLS_ENABLED)/g" $(GENERATED_DIR)/chat-service.yaml
 	sed -i.bak "s/{agent_cert_file}/$(AGENT_CERT_FILE)/g" $(GENERATED_DIR)/chat-service.yaml
@@ -80,9 +86,19 @@ test_chat_service:
 	export DB_NAME=$(DATABASE_NAME) && \
 	export DB_MIGRATIONS_PATH=../../../database/migrations && \
 	go clean -testcache && \
-	cd ../go && go test ./internal/service/chat -v
+	cd ../go && go test ./internal/service/chat -v -run "TestChatService|TestAuthConfig"
 
-test: test_database test_chat_service
+test_user_service:
+	export DB_HOST=$(DATABASE_HOST) && \
+	export DB_PORT=$(DATABASE_PORT) && \
+	export DB_USER=$(PG_USER) && \
+	export DB_PASSWORD=$(PG_PASSWORD) && \
+	export DB_NAME=$(DATABASE_NAME) && \
+	export DB_MIGRATIONS_PATH=../../../database/migrations && \
+	go clean -testcache && \
+	cd ../go && go test ./internal/service/user -v
+
+test: test_database test_chat_service test_user_service
 
 run-chat-client:
 	cd .. && cd go && go run ./cmd/chat-client
@@ -140,4 +156,4 @@ generate-langfuse-keys:
 	echo "и раскомментируйте их (уберите символы #)"
 
 .PHONY: generate-secrets generate-langfuse-keys run-chat-client run-all generate generate-db-env generate-config \
-	docker_up test test_database test_chat_service
+	docker_up test test_database test_chat_service test_user_service

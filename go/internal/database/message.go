@@ -18,19 +18,20 @@ const (
 type Message struct {
 	ID          string    `json:"id"`
 	DialogID    string    `json:"dialog_id"`
+	UserID      string    `json:"user_id"`
 	Content     string    `json:"content"`
 	MessageType string    `json:"message_type"`
 	CreatedAt   time.Time `json:"created_at"`
 }
 
-func (db *DB) CreateMessage(ctx context.Context, dialogID, content, messageType string) (msg *Message, err error) {
+func (db *DB) CreateMessage(ctx context.Context, dialogID string, userID string, content, messageType string) (msg *Message, err error) {
 	if messageType != UserMessageType && messageType != AssistantMessageType {
 		return nil, fmt.Errorf("invalid message type: %s", messageType)
 	}
 
 	insertMessageQuery := `
-		INSERT INTO messages (id, dialog_id, content, message_type, created_at)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO messages (id, dialog_id, user_id, content, message_type, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id, created_at
 	`
 
@@ -55,13 +56,14 @@ func (db *DB) CreateMessage(ctx context.Context, dialogID, content, messageType 
 		msg = &Message{
 			ID:          uuid.NewString(),
 			DialogID:    dialogID,
+			UserID:      userID,
 			Content:     content,
 			MessageType: messageType,
 			CreatedAt:   now,
 		}
 
 		err = tx.QueryRowContext(ctx, insertMessageQuery,
-			msg.ID, msg.DialogID, msg.Content, msg.MessageType, msg.CreatedAt,
+			msg.ID, msg.DialogID, msg.UserID, msg.Content, msg.MessageType, msg.CreatedAt,
 		).Scan(&msg.ID, &msg.CreatedAt)
 		if err != nil {
 			return fmt.Errorf("insert message: %w", err)
@@ -81,14 +83,14 @@ func (db *DB) CreateMessage(ctx context.Context, dialogID, content, messageType 
 
 func (db *DB) GetMessage(ctx context.Context, id string) (*Message, error) {
 	query := `
-		SELECT id, dialog_id, content, message_type, created_at
+		SELECT id, dialog_id, user_id, content, message_type, created_at
 		FROM messages
 		WHERE id = $1
 	`
 
 	var msg Message
 	err := db.QueryRowContext(ctx, query, id).Scan(
-		&msg.ID, &msg.DialogID, &msg.Content, &msg.MessageType, &msg.CreatedAt,
+		&msg.ID, &msg.DialogID, &msg.UserID, &msg.Content, &msg.MessageType, &msg.CreatedAt,
 	)
 
 	switch {
