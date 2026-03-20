@@ -19,7 +19,7 @@ services:
     container_name: db
     env_file: ../generated/db.env
     ports:
-      - "5432:5432"
+      - "9432:5432"
     networks:
       - sales-assistant-network
     restart: unless-stopped
