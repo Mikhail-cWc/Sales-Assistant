@@ -5,6 +5,7 @@ NOTES
 .vscode
 .DS_Store
 .claude
+.agent
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
