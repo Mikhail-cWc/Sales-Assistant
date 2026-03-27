@@ -68,28 +68,37 @@ class LangfuseConfig:
 
 
 @dataclass
-class WBConfig:
-    """Конфигурация WB General API инструмента новостей."""
+class WBRedisConfig:
+    """Конфигурация Redis backend для tenant-aware WB cache."""
 
-    api_token: str
-    base_url: str
-    timeout_seconds: int
-    max_retries: int
-    retry_base_delay_seconds: float
-    retry_max_delay_seconds: float
-    enabled: bool
+    url: str
 
 
 @dataclass
-class WBAnalyticsConfig:
-    """Конфигурация WB Analytics API инструмента."""
+class WBCacheTTLConfig:
+    """TTL-настройки WB cache."""
 
-    analytics_api_token: str
+    catalog_seconds: int
+    news_seconds: int
+    analytics_seconds: int
+    capability_seconds: int
+    task_status_seconds: int
+
+
+@dataclass
+class WBIntegrationConfig:
+    """Единая конфигурация WB integration layer."""
+
+    enabled: bool
+    api_token: str
     timeout_seconds: int
     max_retries: int
     retry_base_delay_seconds: float
     retry_max_delay_seconds: float
-    enabled: bool
+    cache_backend: str
+    redis: WBRedisConfig
+    cache_ttl: WBCacheTTLConfig
+    source_mode: str
 
 
 @dataclass
@@ -102,8 +111,7 @@ class Config:
     rag: RAGConfig
     grpc: GRPCConfig
     langfuse: LangfuseConfig
-    wb: WBConfig
-    wb_analytics: WBAnalyticsConfig
+    wb_integration: WBIntegrationConfig
 
     @classmethod
     def _load_yaml_config(cls) -> dict[str, Any]:
@@ -184,8 +192,9 @@ class Config:
         rag_config = yaml_config["rag"]
         grpc_config = yaml_config["grpc"]
         langfuse_config = yaml_config["langfuse"]
-        wb_config = yaml_config["wb"]
-        wb_analytics_config = yaml_config["wb_analytics"]
+        wb_integration_config = yaml_config["wb_integration"]
+        wb_redis_config = wb_integration_config["redis"]
+        wb_cache_ttl_config = wb_integration_config["cache_ttl"]
 
         return cls(
             llm=LLMConfig(
@@ -224,33 +233,44 @@ class Config:
                 host=cls._resolve_value(langfuse_config["host"], str),
                 enabled=cls._resolve_value(langfuse_config["enabled"], bool),
             ),
-            wb=WBConfig(
-                api_token=cls._resolve_value(wb_config["api_token"], str),
-                base_url=cls._resolve_value(wb_config["base_url"], str),
-                timeout_seconds=cls._resolve_value(wb_config["timeout_seconds"], int),
-                max_retries=cls._resolve_value(wb_config["max_retries"], int),
-                retry_base_delay_seconds=cls._resolve_value(
-                    wb_config["retry_base_delay_seconds"], float
-                ),
-                retry_max_delay_seconds=cls._resolve_value(
-                    wb_config["retry_max_delay_seconds"], float
-                ),
-                enabled=cls._resolve_value(wb_config["enabled"], bool),
-            ),
-            wb_analytics=WBAnalyticsConfig(
-                analytics_api_token=cls._resolve_value(
-                    wb_analytics_config["analytics_api_token"], str
-                ),
+            wb_integration=WBIntegrationConfig(
+                enabled=cls._resolve_value(wb_integration_config["enabled"], bool),
+                api_token=cls._resolve_value(wb_integration_config["api_token"], str),
                 timeout_seconds=cls._resolve_value(
-                    wb_analytics_config["timeout_seconds"], int
+                    wb_integration_config["timeout_seconds"], int
                 ),
-                max_retries=cls._resolve_value(wb_analytics_config["max_retries"], int),
+                max_retries=cls._resolve_value(wb_integration_config["max_retries"], int),
                 retry_base_delay_seconds=cls._resolve_value(
-                    wb_analytics_config["retry_base_delay_seconds"], float
+                    wb_integration_config["retry_base_delay_seconds"], float
                 ),
                 retry_max_delay_seconds=cls._resolve_value(
-                    wb_analytics_config["retry_max_delay_seconds"], float
+                    wb_integration_config["retry_max_delay_seconds"], float
                 ),
-                enabled=cls._resolve_value(wb_analytics_config["enabled"], bool),
+                cache_backend=cls._resolve_value(
+                    wb_integration_config["cache_backend"], str
+                ),
+                redis=WBRedisConfig(
+                    url=cls._resolve_value(wb_redis_config["url"], str),
+                ),
+                cache_ttl=WBCacheTTLConfig(
+                    catalog_seconds=cls._resolve_value(
+                        wb_cache_ttl_config["catalog_seconds"], int
+                    ),
+                    news_seconds=cls._resolve_value(
+                        wb_cache_ttl_config["news_seconds"], int
+                    ),
+                    analytics_seconds=cls._resolve_value(
+                        wb_cache_ttl_config["analytics_seconds"], int
+                    ),
+                    capability_seconds=cls._resolve_value(
+                        wb_cache_ttl_config["capability_seconds"], int
+                    ),
+                    task_status_seconds=cls._resolve_value(
+                        wb_cache_ttl_config["task_status_seconds"], int
+                    ),
+                ),
+                source_mode=cls._resolve_value(
+                    wb_integration_config["source_mode"], str
+                ),
             ),
         )

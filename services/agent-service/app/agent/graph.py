@@ -6,7 +6,13 @@ from langgraph.prebuilt import create_react_agent
 logger = logging.getLogger(__name__)
 
 
-def create_sales_assistant_agent(llm: ChatOpenAI, tools: list, system_prompt: str):
+def create_sales_assistant_agent(
+    llm: ChatOpenAI,
+    tools: list,
+    system_prompt: str,
+    *,
+    checkpointer=None,
+):
     """
     Создаёт LangGraph ReAct-агента.
 
@@ -19,6 +25,7 @@ def create_sales_assistant_agent(llm: ChatOpenAI, tools: list, system_prompt: st
         model=llm,
         tools=tools,
         prompt=system_prompt,
+        checkpointer=checkpointer,
     )
     logger.info(f"Agent created with {len(tools)} tools: " f"{[t.name for t in tools]}")
     return agent

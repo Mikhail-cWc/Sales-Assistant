@@ -37,19 +37,20 @@ langfuse:
   host: "{{ env('LANGFUSE_BASE_URL', 'http://langfuse-web:3000') }}"
   enabled: "{{ env('LANGFUSE_ENABLED', 'true') }}"
 
-wb:
+wb_integration:
+  enabled: "{{ env('WB_INTEGRATION_ENABLED', 'false') }}"
   api_token: "{{ env('WB_API_TOKEN', '') }}"
-  base_url: "{{ env('WB_API_BASE_URL', 'https://common-api.wildberries.ru') }}"
-  timeout_seconds: "{{ env('WB_TIMEOUT_SECONDS', '20') }}"
+  timeout_seconds: "{{ env('WB_TIMEOUT_SECONDS', '30') }}"
   max_retries: "{{ env('WB_MAX_RETRIES', '3') }}"
   retry_base_delay_seconds: "{{ env('WB_RETRY_BASE_DELAY_SECONDS', '1.0') }}"
   retry_max_delay_seconds: "{{ env('WB_RETRY_MAX_DELAY_SECONDS', '30.0') }}"
-  enabled: "{{ env('WB_NEWS_TOOL_ENABLED', 'false') }}"
-
-wb_analytics:
-  analytics_api_token: "{{ env('WB_ANALYTICS_API_TOKEN', '') }}"
-  timeout_seconds: "{{ env('WB_ANALYTICS_TIMEOUT_SECONDS', '30') }}"
-  max_retries: "{{ env('WB_ANALYTICS_MAX_RETRIES', '3') }}"
-  retry_base_delay_seconds: "{{ env('WB_ANALYTICS_RETRY_BASE_DELAY_SECONDS', '1.0') }}"
-  retry_max_delay_seconds: "{{ env('WB_ANALYTICS_RETRY_MAX_DELAY_SECONDS', '30.0') }}"
-  enabled: "{{ env('WB_ANALYTICS_TOOL_ENABLED', 'false') }}"
+  cache_backend: "{{ env('WB_CACHE_BACKEND', 'memory') }}"
+  redis:
+    url: "{{ env('WB_REDIS_URL', 'redis://localhost:6379/0') }}"
+  cache_ttl:
+    catalog_seconds: "{{ env('WB_CACHE_TTL_CATALOG_SECONDS', '3600') }}"
+    news_seconds: "{{ env('WB_CACHE_TTL_NEWS_SECONDS', '600') }}"
+    analytics_seconds: "{{ env('WB_CACHE_TTL_ANALYTICS_SECONDS', '900') }}"
+    capability_seconds: "{{ env('WB_CACHE_TTL_CAPABILITY_SECONDS', '21600') }}"
+    task_status_seconds: "{{ env('WB_CACHE_TTL_TASK_STATUS_SECONDS', '300') }}"
+  source_mode: "{{ env('WB_SOURCE_MODE', 'synthetic') }}"
