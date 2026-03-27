@@ -1,6 +1,5 @@
 import logging
 import uuid
-from datetime import datetime
 from typing import Any, Optional
 
 from langchain_core.documents import Document
@@ -13,11 +12,9 @@ from qdrant_client.models import (
     MatchAny,
     MatchValue,
     PointStruct,
-    ScoredPoint,
     VectorParams,
 )
 
-from ..models.cache import CacheEntry
 from .base import VectorStoreManager
 
 logger = logging.getLogger(__name__)
@@ -57,7 +54,6 @@ class QdrantVectorStoreManager(VectorStoreManager):
 
             collections_to_create = [
                 self.COLLECTION_DOCUMENTS,
-                self.COLLECTION_SEMANTIC_CACHE,
             ]
 
             for collection_name in collections_to_create:
@@ -73,15 +69,6 @@ class QdrantVectorStoreManager(VectorStoreManager):
                     logger.info(f"Collection '{collection_name}' already exists")
         except Exception as e:
             logger.error(f"Failed to ensure collections: {e}")
-            raise
-
-    async def clear_cache(self) -> None:
-        try:
-            await self.async_client.delete_collection(self.COLLECTION_SEMANTIC_CACHE)
-            logger.info(f"Deleted collection '{self.COLLECTION_SEMANTIC_CACHE}'")
-            self._ensure_collections()
-        except Exception as e:
-            logger.error(f"Failed to clear cache: {e}")
             raise
 
     def _build_filter(self, filter_dict: Optional[dict[str, Any]]) -> Optional[Filter]:
@@ -239,106 +226,3 @@ class QdrantVectorStoreManager(VectorStoreManager):
             logger.error(f"Failed to add documents: {e}")
             raise
 
-    async def add_to_cache(
-        self,
-        embeddings: Embeddings,
-        entry: CacheEntry | None = None,
-        query_text: str | None = None,
-        response: str | None = None,
-        timestamp: Optional[datetime] = None,
-    ) -> str:
-        if entry is not None:
-            cache_entry = entry
-        else:
-            if query_text is None or response is None:
-                raise ValueError(
-                    "Either 'entry' must be provided, or both 'query_text' and 'response'"
-                )
-            if timestamp is None:
-                timestamp = datetime.utcnow()
-            cache_entry = CacheEntry(
-                query_text=query_text,
-                response=response,
-                timestamp=timestamp,
-            )
-
-        try:
-            query_embedding = await embeddings.embed_query(cache_entry.query_text)
-
-            entry_id = str(uuid.uuid4())
-            try:
-                uuid_obj = uuid.UUID(entry_id)
-                final_id = str(uuid_obj)
-            except (ValueError, TypeError):
-                final_id = abs(hash(entry_id)) % (2**63)
-
-            payload = {
-                "query_text": cache_entry.query_text,
-                "response": cache_entry.response,
-                "timestamp": cache_entry.timestamp.isoformat(),
-                "page_content": cache_entry.query_text,
-            }
-
-            point = PointStruct(
-                id=final_id,
-                vector=query_embedding,
-                payload=payload,
-            )
-
-            await self.async_client.upsert(
-                collection_name=self.COLLECTION_SEMANTIC_CACHE,
-                points=[point],
-            )
-
-            logger.info(f"Added entry to '{self.COLLECTION_SEMANTIC_CACHE}'")
-            cache_entry.entry_id = entry_id
-
-            return entry_id
-        except Exception as e:
-            logger.error(f"Failed to add to cache: {e}")
-            raise
-
-    async def search_cache(
-        self,
-        embeddings: Embeddings,
-        query: str,
-        k: int = 1,
-        score_threshold: Optional[float] = None,
-    ) -> Optional[CacheEntry]:
-        try:
-            query_embedding = await embeddings.embed_query(query)
-
-            search_results: list[ScoredPoint] = await self.async_client.search(
-                collection_name=self.COLLECTION_SEMANTIC_CACHE,
-                query_vector=query_embedding,
-                limit=k,
-                with_payload=True,
-                with_vectors=False,
-            )
-
-            if not search_results:
-                return None
-
-            result = search_results[0]
-            payload = result.payload
-            score = result.score
-
-            similarity_score = score
-
-            if score_threshold is not None and similarity_score < score_threshold:
-                logger.debug(
-                    f"Cache hit score {similarity_score} below threshold {score_threshold}"
-                )
-                return None
-
-            data = {
-                "query_text": payload.get("query_text", ""),
-                "response": payload.get("response", ""),
-                "timestamp": payload.get("timestamp"),
-                "score": similarity_score,
-            }
-
-            return CacheEntry.from_dict(data)
-        except Exception as e:
-            logger.error(f"Failed to search cache: {e}")
-            return None
