@@ -221,6 +221,7 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 	}
 
 	var assistantContent string
+	var sourceUrls []string
 	for {
 		agentResp, err := agentStream.Recv()
 		if err != nil {
@@ -240,6 +241,9 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		case *agentpb.GenerateAnswerResponse_CompleteAnswer:
 			assistantContent = resp.CompleteAnswer
 		case *agentpb.GenerateAnswerResponse_Metadata:
+			if resp.Metadata != nil {
+				sourceUrls = resp.Metadata.GetSourceUrls()
+			}
 			if err := stream.Send(&chat.SendMessageResponse{
 				Response: &chat.SendMessageResponse_AgentMetadata{
 					AgentMetadata: resp.Metadata,
@@ -268,6 +272,7 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		Content:     assistantMessage.Content,
 		MessageType: message.MessageType_MESSAGE_TYPE_ASSISTANT,
 		CreatedAt:   timestamppb.New(assistantMessage.CreatedAt),
+		SourceUrls:  sourceUrls,
 	}
 
 	if err := stream.Send(&chat.SendMessageResponse{
@@ -321,5 +326,31 @@ func (s *Service) ListMessages(ctx context.Context, req *chat.ListMessagesReques
 	return &chat.ListMessagesResponse{
 		Messages:      protoMessages,
 		NextPageToken: nextPageToken,
+	}, nil
+}
+
+func (s *Service) GetLatestMessage(ctx context.Context, req *chat.GetLatestMessageRequest) (*message.Message, error) {
+	msg, err := s.db.GetLatestMessage(ctx, req.GetDialogId())
+	if err != nil {
+		s.logger.Errorw("failed to get latest message", "error", err)
+		return nil, status.Errorf(codes.Internal, "internal error")
+	}
+
+	var messageType message.MessageType
+	switch msg.MessageType {
+	case database.UserMessageType:
+		messageType = message.MessageType_MESSAGE_TYPE_USER
+	case database.AssistantMessageType:
+		messageType = message.MessageType_MESSAGE_TYPE_ASSISTANT
+	default:
+		messageType = message.MessageType_MESSAGE_TYPE_UNSPECIFIED
+	}
+
+	return &message.Message{
+		MessageId:   msg.ID,
+		DialogId:    msg.DialogID,
+		Content:     msg.Content,
+		MessageType: messageType,
+		CreatedAt:   timestamppb.New(msg.CreatedAt),
 	}, nil
 }
