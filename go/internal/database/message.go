@@ -103,6 +103,30 @@ func (db *DB) GetMessage(ctx context.Context, id string) (*Message, error) {
 	return &msg, nil
 }
 
+func (db *DB) GetLatestMessage(ctx context.Context, dialogID string) (*Message, error) {
+	query := `
+		SELECT m.id, m.dialog_id, m.content, m.message_type, m.created_at
+		FROM messages as m
+		INNER JOIN dialogs d on d.id = m.dialog_id AND d.id = $1
+		ORDER BY m.created_at DESC
+		LIMIT 1
+	`
+
+	var msg Message
+	err := db.QueryRowContext(ctx, query, dialogID).Scan(
+		&msg.ID, &msg.DialogID, &msg.Content, &msg.MessageType, &msg.CreatedAt,
+	)
+
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil, ErrNotFound
+	case err != nil:
+		return nil, fmt.Errorf("get latest message: %w", err)
+	}
+
+	return &msg, nil
+}
+
 func (db *DB) ListMessages(ctx context.Context, dialogID string, pageSize int, pageToken string) ([]*Message, string, error) {
 	decodedPageToken, err := decodePageToken(pageToken)
 	if err != nil {

@@ -49,6 +49,10 @@ func TestMessageOperations(t *testing.T) {
 		testGetMessage(t, ctx, db)
 	})
 
+	t.Run("GetLatestMessage", func(t *testing.T) {
+		testGetLatestMessage(t, ctx, db)
+	})
+
 	t.Run("ListMessages", func(t *testing.T) {
 		testListMessages(t, ctx, db)
 	})
@@ -125,6 +129,57 @@ func testGetMessage(t *testing.T, ctx context.Context, db *DB) {
 
 	_, err = db.GetMessage(ctx, "non-existent-id")
 	require.ErrorIs(t, err, ErrNotFound, "Should return ErrNotFound")
+}
+
+func testGetLatestMessage(t *testing.T, ctx context.Context, db *DB) {
+	testUserID := "test-user-latest"
+	dialog, err := db.CreateDialog(ctx, testUserID)
+	require.NoError(t, err)
+
+	t.Run("EmptyDialog", func(t *testing.T) {
+		_, err := db.GetLatestMessage(ctx, dialog.ID)
+		require.ErrorIs(t, err, ErrNotFound, "Should return ErrNotFound for empty dialog")
+	})
+
+	msg1, err := db.CreateMessage(ctx, dialog.ID, testUserID, "First message", UserMessageType)
+	require.NoError(t, err)
+
+	t.Run("SingleMessage", func(t *testing.T) {
+		latest, err := db.GetLatestMessage(ctx, dialog.ID)
+		require.NoError(t, err, "GetLatestMessage should succeed")
+		require.Equal(t, msg1.ID, latest.ID)
+		require.Equal(t, msg1.Content, latest.Content)
+		require.Equal(t, msg1.MessageType, latest.MessageType)
+	})
+
+	time.Sleep(10 * time.Millisecond)
+	msg2, err := db.CreateMessage(ctx, dialog.ID, testUserID, "Second message", AssistantMessageType)
+	require.NoError(t, err)
+
+	t.Run("MultipleMessages", func(t *testing.T) {
+		latest, err := db.GetLatestMessage(ctx, dialog.ID)
+		require.NoError(t, err, "GetLatestMessage should succeed")
+		require.Equal(t, msg2.ID, latest.ID)
+		require.Equal(t, msg2.Content, latest.Content)
+		require.Equal(t, msg2.MessageType, latest.MessageType)
+	})
+
+	time.Sleep(10 * time.Millisecond)
+	msg3, err := db.CreateMessage(ctx, dialog.ID, testUserID, "Third message", UserMessageType)
+	require.NoError(t, err)
+
+	t.Run("ThreeMessages", func(t *testing.T) {
+		latest, err := db.GetLatestMessage(ctx, dialog.ID)
+		require.NoError(t, err, "GetLatestMessage should succeed")
+		require.Equal(t, msg3.ID, latest.ID)
+		require.Equal(t, msg3.Content, latest.Content)
+		require.Equal(t, msg3.MessageType, latest.MessageType)
+	})
+
+	t.Run("NonExistentDialog", func(t *testing.T) {
+		_, err := db.GetLatestMessage(ctx, "non-existent-dialog")
+		require.ErrorIs(t, err, ErrNotFound, "Should return ErrNotFound for non-existent dialog")
+	})
 }
 
 func testListMessages(t *testing.T, ctx context.Context, db *DB) {
