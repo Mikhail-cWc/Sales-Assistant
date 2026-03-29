@@ -16,26 +16,28 @@ var (
 
 type Dialog struct {
 	ID        string    `json:"id"`
+	UserID    string    `json:"user_id"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-func (db *DB) CreateDialog(ctx context.Context) (*Dialog, error) {
+func (db *DB) CreateDialog(ctx context.Context, userID string) (*Dialog, error) {
 	query := `
-		INSERT INTO dialogs (id, created_at, updated_at)
-		VALUES ($1, $2, $3)
-		RETURNING id, created_at, updated_at
+		INSERT INTO dialogs (id, user_id, created_at, updated_at)
+		VALUES ($1, $2, $3, $4)
+		RETURNING id, user_id, created_at, updated_at
 	`
 
 	now := time.Now()
 	dialog := &Dialog{
 		ID:        uuid.New().String(),
+		UserID:    userID,
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
 
-	err := db.QueryRowContext(ctx, query, dialog.ID, dialog.CreatedAt, dialog.UpdatedAt).Scan(
-		&dialog.ID, &dialog.CreatedAt, &dialog.UpdatedAt,
+	err := db.QueryRowContext(ctx, query, dialog.ID, dialog.UserID, dialog.CreatedAt, dialog.UpdatedAt).Scan(
+		&dialog.ID, &dialog.UserID, &dialog.CreatedAt, &dialog.UpdatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create dialog: %w", err)
@@ -44,7 +46,7 @@ func (db *DB) CreateDialog(ctx context.Context) (*Dialog, error) {
 	return dialog, nil
 }
 
-func (db *DB) ListDialogs(ctx context.Context, pageSize int, pageToken string) ([]*Dialog, string, error) {
+func (db *DB) ListDialogs(ctx context.Context, userID string, pageSize int, pageToken string) ([]*Dialog, string, error) {
 	// Validate page size
 	if pageSize <= 0 {
 		pageSize = 10
@@ -65,22 +67,23 @@ func (db *DB) ListDialogs(ctx context.Context, pageSize int, pageToken string) (
 	if pageToken == "" {
 		// First page query
 		query := `
-			SELECT id, created_at, updated_at 
+			SELECT id, user_id, created_at, updated_at
 			FROM dialogs
-			ORDER BY updated_at DESC
-			LIMIT $1
-		`
-		rows, err = db.QueryContext(ctx, query, pageSize+1)
-	} else {
-		// Subsequent pages query
-		query := `
-			SELECT id, created_at, updated_at 
-			FROM dialogs
-			WHERE updated_at < (SELECT updated_at FROM dialogs WHERE id = $1 LIMIT 1)
+			WHERE user_id = $1
 			ORDER BY updated_at DESC
 			LIMIT $2
 		`
-		rows, err = db.QueryContext(ctx, query, pageToken, pageSize+1)
+		rows, err = db.QueryContext(ctx, query, userID, pageSize+1)
+	} else {
+		// Subsequent pages query
+		query := `
+			SELECT id, user_id, created_at, updated_at
+			FROM dialogs
+			WHERE user_id = $1 AND updated_at < (SELECT updated_at FROM dialogs WHERE id = $2 LIMIT 1)
+			ORDER BY updated_at DESC
+			LIMIT $3
+		`
+		rows, err = db.QueryContext(ctx, query, userID, pageToken, pageSize+1)
 	}
 
 	if err != nil {
@@ -94,7 +97,7 @@ func (db *DB) ListDialogs(ctx context.Context, pageSize int, pageToken string) (
 
 	for rows.Next() {
 		var d Dialog
-		if err := rows.Scan(&d.ID, &d.CreatedAt, &d.UpdatedAt); err != nil {
+		if err := rows.Scan(&d.ID, &d.UserID, &d.CreatedAt, &d.UpdatedAt); err != nil {
 			return nil, "", fmt.Errorf("scan dialog: %w", err)
 		}
 		dialogs = append(dialogs, &d)
@@ -122,14 +125,14 @@ func (db *DB) ListDialogs(ctx context.Context, pageSize int, pageToken string) (
 
 func (db *DB) GetDialog(ctx context.Context, id string) (*Dialog, error) {
 	query := `
-		SELECT id, created_at, updated_at 
-		FROM dialogs 
+		SELECT id, user_id, created_at, updated_at
+		FROM dialogs
 		WHERE id = $1
 	`
 
 	var dialog Dialog
 	err := db.QueryRowContext(ctx, query, id).Scan(
-		&dialog.ID, &dialog.CreatedAt, &dialog.UpdatedAt,
+		&dialog.ID, &dialog.UserID, &dialog.CreatedAt, &dialog.UpdatedAt,
 	)
 
 	switch {
@@ -142,10 +145,10 @@ func (db *DB) GetDialog(ctx context.Context, id string) (*Dialog, error) {
 	return &dialog, nil
 }
 
-func (db *DB) DeleteDialog(ctx context.Context, id string) error {
-	query := `DELETE FROM dialogs WHERE id = $1`
+func (db *DB) DeleteDialog(ctx context.Context, userID string, id string) error {
+	query := `DELETE FROM dialogs WHERE id = $1 AND user_id = $2`
 
-	result, err := db.ExecContext(ctx, query, id)
+	result, err := db.ExecContext(ctx, query, id, userID)
 	if err != nil {
 		return fmt.Errorf("delete dialog: %w", err)
 	}

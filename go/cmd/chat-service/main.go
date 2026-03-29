@@ -28,13 +28,15 @@ type Config struct {
 		Port           int    `yaml:"port"`
 		User           string `yaml:"user"`
 		Password       string `yaml:"password"`
-		PasswordFile   string `yaml:"password_file"`
+		PasswordFile   string `yaml:"password_path"`
 		Name           string `yaml:"name"`
 		SSLMode        string `yaml:"ssl_mode"`
 		MigrationsPath string `yaml:"migrations_path"`
 	} `yaml:"database"`
 	Chat struct {
-		ContextSize int `yaml:"context_size"`
+		ContextSize   int    `yaml:"context_size"`
+		JWTSecretPath string `yaml:"jwt_secret_path"`
+		jwtSecret     string `yaml:"-"`
 	} `yaml:"chat"`
 	Agent grpcutil.GRPCConfig `yaml:"agent"`
 }
@@ -48,6 +50,24 @@ func loadConfig(path string) (*Config, error) {
 	var config Config
 	if err := yaml.Unmarshal(data, &config); err != nil {
 		return nil, fmt.Errorf("parse config file: %w", err)
+	}
+
+	if config.Chat.JWTSecretPath != "" {
+		jwtSecretData, err := os.ReadFile(config.Chat.JWTSecretPath)
+		if err != nil {
+			return nil, fmt.Errorf("read JWT secret file: %w", err)
+		}
+		config.Chat.jwtSecret = string(jwtSecretData)
+	} else {
+		config.Chat.jwtSecret = os.Getenv("JWT_SECRET")
+	}
+
+	if config.Database.PasswordFile != "" {
+		dbPasswordData, err := os.ReadFile(config.Database.PasswordFile)
+		if err != nil {
+			return nil, fmt.Errorf("read database password file: %w", err)
+		}
+		config.Database.Password = string(dbPasswordData)
 	}
 
 	return &config, nil
@@ -115,7 +135,9 @@ func run(cmd *cobra.Command, args []string) error {
 	agentConfig := grpcutil.GRPCConfig{
 		Address: config.Agent.Address,
 	}
-	chatService := chat.NewService(db, agentConfig, sugaredLogger.Named("chat-service"), config.Chat.ContextSize)
+
+	authConfig := chat.NewAuthConfig(config.Chat.jwtSecret)
+	chatService := chat.NewService(db, agentConfig, sugaredLogger.Named("chat-service"), config.Chat.ContextSize, authConfig)
 
 	grpcServer := grpc.NewServer()
 	pb.RegisterChatServiceServer(grpcServer, chatService)

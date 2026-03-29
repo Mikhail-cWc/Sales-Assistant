@@ -55,51 +55,54 @@ func TestMessageOperations(t *testing.T) {
 }
 
 func testCreateMessage(t *testing.T, ctx context.Context, db *DB) {
-	dialog, err := db.CreateDialog(ctx)
+	dialog, err := db.CreateDialog(ctx, "test-user-1")
 	require.NoError(t, err, "CreateDialog should succeed")
 
-	userMsg, err := db.CreateMessage(ctx, dialog.ID, "Hello", UserMessageType)
+	userMsg, err := db.CreateMessage(ctx, dialog.ID, "test-user-1", "Hello", UserMessageType)
 	require.NoError(t, err, "CreateMessage should succeed")
 	require.NotEmpty(t, userMsg.ID, "Message ID should not be empty")
 	require.Equal(t, dialog.ID, userMsg.DialogID)
+	require.Equal(t, "test-user-1", userMsg.UserID)
 	require.Equal(t, "Hello", userMsg.Content)
 	require.Equal(t, UserMessageType, userMsg.MessageType)
 	require.WithinDuration(t, time.Now().UTC(), userMsg.CreatedAt, 2*time.Second)
 
 	var createdAt time.Time
+	var userID string
 	err = db.QueryRowContext(ctx,
-		"SELECT created_at FROM messages WHERE id = $1", userMsg.ID,
-	).Scan(&createdAt)
+		"SELECT created_at, user_id FROM messages WHERE id = $1", userMsg.ID,
+	).Scan(&createdAt, &userID)
 	require.NoError(t, err)
 	require.Equal(t, userMsg.CreatedAt, createdAt)
+	require.Equal(t, "test-user-1", userID)
 
 	updatedDialog, err := db.GetDialog(ctx, dialog.ID)
 	require.NoError(t, err)
 	require.True(t, updatedDialog.UpdatedAt.After(dialog.UpdatedAt),
 		"Dialog timestamp should be updated")
 
-	assistantMsg, err := db.CreateMessage(ctx, dialog.ID, "Hi there", AssistantMessageType)
+	assistantMsg, err := db.CreateMessage(ctx, dialog.ID, "test-user-1", "Hi there", AssistantMessageType)
 	require.NoError(t, err)
 	require.Equal(t, AssistantMessageType, assistantMsg.MessageType)
 
-	_, err = db.CreateMessage(ctx, dialog.ID, "Invalid", "invalid_type")
+	_, err = db.CreateMessage(ctx, dialog.ID, "test-user-1", "Invalid", "invalid_type")
 	require.Error(t, err, "Should reject invalid message type")
 	require.Contains(t, err.Error(), "invalid message type")
 
 	t.Run("NonExistentDialog", func(t *testing.T) {
-		_, err := db.CreateMessage(ctx, "non-existent-dialog", "Test", UserMessageType)
+		_, err := db.CreateMessage(ctx, "non-existent-dialog", "test-user-1", "Test", UserMessageType)
 		require.Error(t, err, "Should reject non-existent dialog")
 		require.Contains(t, err.Error(), "dialog non-existent-dialog not found")
 		require.ErrorIs(t, err, ErrNotFound)
 	})
 
 	t.Run("DeletedDialog", func(t *testing.T) {
-		tempDialog, err := db.CreateDialog(ctx)
+		tempDialog, err := db.CreateDialog(ctx, "test-user-1")
 		require.NoError(t, err)
-		err = db.DeleteDialog(ctx, tempDialog.ID)
+		err = db.DeleteDialog(ctx, "test-user-1", tempDialog.ID)
 		require.NoError(t, err)
 
-		_, err = db.CreateMessage(ctx, tempDialog.ID, "Test", UserMessageType)
+		_, err = db.CreateMessage(ctx, tempDialog.ID, "test-user-1", "Test", UserMessageType)
 		require.Error(t, err, "Should reject deleted dialog")
 		require.Contains(t, err.Error(), "dialog "+tempDialog.ID+" not found")
 		require.ErrorIs(t, err, ErrNotFound)
@@ -107,14 +110,15 @@ func testCreateMessage(t *testing.T, ctx context.Context, db *DB) {
 }
 
 func testGetMessage(t *testing.T, ctx context.Context, db *DB) {
-	dialog, err := db.CreateDialog(ctx)
+	dialog, err := db.CreateDialog(ctx, "test-user-1")
 	require.NoError(t, err)
-	msg, err := db.CreateMessage(ctx, dialog.ID, "Test message", UserMessageType)
+	msg, err := db.CreateMessage(ctx, dialog.ID, "test-user-1", "Test message", UserMessageType)
 	require.NoError(t, err)
 
 	retrieved, err := db.GetMessage(ctx, msg.ID)
 	require.NoError(t, err, "GetMessage should succeed")
 	require.Equal(t, msg.ID, retrieved.ID)
+	require.Equal(t, msg.UserID, retrieved.UserID)
 	require.Equal(t, msg.Content, retrieved.Content)
 	require.Equal(t, msg.MessageType, retrieved.MessageType)
 	require.WithinDuration(t, msg.CreatedAt, retrieved.CreatedAt, time.Millisecond)
@@ -124,7 +128,7 @@ func testGetMessage(t *testing.T, ctx context.Context, db *DB) {
 }
 
 func testListMessages(t *testing.T, ctx context.Context, db *DB) {
-	dialog, err := db.CreateDialog(ctx)
+	dialog, err := db.CreateDialog(ctx, "test-user-1")
 	require.NoError(t, err)
 
 	messages := make([]*Message, 15)
@@ -136,16 +140,16 @@ func testListMessages(t *testing.T, ctx context.Context, db *DB) {
 
 		createdAt := time.Now().UTC().Add(time.Duration(i) * time.Second)
 		msg := &Message{
-			ID: fmt.Sprintf("msg-%d", i), DialogID: dialog.ID,
+			ID: fmt.Sprintf("msg-%d", i), DialogID: dialog.ID, UserID: "test-user-1",
 			Content:     fmt.Sprintf("Message %d", i),
 			MessageType: msgType,
 			CreatedAt:   createdAt,
 		}
 
 		_, err = db.ExecContext(ctx, `
-			INSERT INTO messages (id, dialog_id, content, message_type, created_at)
-			VALUES ($1, $2, $3, $4, $5)
-		`, msg.ID, msg.DialogID, msg.Content, msg.MessageType, msg.CreatedAt)
+			INSERT INTO messages (id, dialog_id, user_id, content, message_type, created_at)
+			VALUES ($1, $2, $3, $4, $5, $6)
+		`, msg.ID, msg.DialogID, msg.UserID, msg.Content, msg.MessageType, msg.CreatedAt)
 		require.NoError(t, err)
 		messages[i] = msg
 	}
@@ -206,7 +210,7 @@ func testListMessages(t *testing.T, ctx context.Context, db *DB) {
 	})
 
 	t.Run("Empty", func(t *testing.T) {
-		emptyDialog, err := db.CreateDialog(ctx)
+		emptyDialog, err := db.CreateDialog(ctx, "test-user-1")
 		require.NoError(t, err)
 
 		result, nextToken, err := db.ListMessages(ctx, emptyDialog.ID, 10, "")

@@ -12,9 +12,9 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	agentpb "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent"
 	"github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/chat"
 	"github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/message"
-	agentpb "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent"
 )
 
 const (
@@ -30,9 +30,10 @@ type Service struct {
 	agent       grpcutil.GRPCConfig
 	logger      *zap.SugaredLogger
 	contextSize int
+	auth        *AuthConfig
 }
 
-func NewService(db *database.DB, agentCfg grpcutil.GRPCConfig, logger *zap.SugaredLogger, contextSize int) *Service {
+func NewService(db *database.DB, agentCfg grpcutil.GRPCConfig, logger *zap.SugaredLogger, contextSize int, auth *AuthConfig) *Service {
 	if contextSize <= 0 {
 		contextSize = defaultContextSize
 	}
@@ -41,11 +42,17 @@ func NewService(db *database.DB, agentCfg grpcutil.GRPCConfig, logger *zap.Sugar
 		agent:       agentCfg,
 		logger:      logger,
 		contextSize: contextSize,
+		auth:        auth,
 	}
 }
 
 func (s *Service) CreateDialog(ctx context.Context, _ *emptypb.Empty) (*chat.Dialog, error) {
-	dialog, err := s.db.CreateDialog(ctx)
+	userID, err := GetUserIDFromContext(ctx, s.auth)
+	if err != nil {
+		return nil, err
+	}
+
+	dialog, err := s.db.CreateDialog(ctx, userID)
 	if err != nil {
 		s.logger.Errorw("failed to create dialog", "error", err)
 		return nil, status.Errorf(codes.Internal, "internal error")
@@ -59,6 +66,11 @@ func (s *Service) CreateDialog(ctx context.Context, _ *emptypb.Empty) (*chat.Dia
 }
 
 func (s *Service) ListDialogs(ctx context.Context, req *chat.ListDialogsRequest) (*chat.ListDialogsResponse, error) {
+	userID, err := GetUserIDFromContext(ctx, s.auth)
+	if err != nil {
+		return nil, err
+	}
+
 	pageSize := int(req.GetPageSize())
 	if pageSize <= 0 {
 		pageSize = defaultPageSize
@@ -67,7 +79,7 @@ func (s *Service) ListDialogs(ctx context.Context, req *chat.ListDialogsRequest)
 		pageSize = maxPageSize
 	}
 
-	dialogs, nextPageToken, err := s.db.ListDialogs(ctx, pageSize, req.GetPageToken())
+	dialogs, nextPageToken, err := s.db.ListDialogs(ctx, userID, pageSize, req.GetPageToken())
 	if err != nil {
 		s.logger.Errorw("failed to list dialogs", "error", err)
 		return nil, status.Errorf(codes.Internal, "internal error")
@@ -89,7 +101,12 @@ func (s *Service) ListDialogs(ctx context.Context, req *chat.ListDialogsRequest)
 }
 
 func (s *Service) DeleteDialog(ctx context.Context, req *chat.DeleteDialogRequest) (*emptypb.Empty, error) {
-	err := s.db.DeleteDialog(ctx, req.GetDialogId())
+	userID, err := GetUserIDFromContext(ctx, s.auth)
+	if err != nil {
+		return nil, err
+	}
+
+	err = s.db.DeleteDialog(ctx, userID, req.GetDialogId())
 	if err != nil {
 		s.logger.Errorw("failed to delete dialog", "error", err)
 		return nil, status.Errorf(codes.Internal, "internal error")
@@ -99,6 +116,11 @@ func (s *Service) DeleteDialog(ctx context.Context, req *chat.DeleteDialogReques
 }
 
 func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatService_SendMessageServer) error {
+	userID, err := GetUserIDFromContext(stream.Context(), s.auth)
+	if err != nil {
+		return err
+	}
+
 	var messageType string
 	switch req.GetMessageType() {
 	case message.MessageType_MESSAGE_TYPE_USER:
@@ -112,6 +134,7 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 	userMessage, err := s.db.CreateMessage(
 		stream.Context(),
 		req.GetDialogId(),
+		userID,
 		req.GetContent(),
 		messageType,
 	)
@@ -187,7 +210,7 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		Query:     req.GetContent(),
 		Context:   protoMessages,
 		TopK:      defaultTopK,
-		UserId:    "",
+		UserId:    userID,
 		SessionId: req.DialogId,
 	}
 
@@ -230,6 +253,7 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 	assistantMessage, err := s.db.CreateMessage(
 		stream.Context(),
 		req.GetDialogId(),
+		userID,
 		assistantContent,
 		database.AssistantMessageType,
 	)
