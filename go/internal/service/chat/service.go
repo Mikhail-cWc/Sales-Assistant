@@ -329,10 +329,10 @@ func (s *Service) ListMessages(ctx context.Context, req *chat.ListMessagesReques
 	}, nil
 }
 
-func (s *Service) GetLatestMessage(ctx context.Context, req *chat.GetLatestMessageRequest) (*message.Message, error) {
-	msg, err := s.db.GetLatestMessage(ctx, req.GetDialogId())
+func (s *Service) GetFirstMessage(ctx context.Context, req *chat.GetFirstMessageRequest) (*message.Message, error) {
+	msg, err := s.db.GetFirstMessage(ctx, req.GetDialogId())
 	if err != nil {
-		s.logger.Errorw("failed to get latest message", "error", err)
+		s.logger.Errorw("failed to get first message", "error", err)
 		return nil, status.Errorf(codes.Internal, "internal error")
 	}
 

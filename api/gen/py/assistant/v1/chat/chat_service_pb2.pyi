@@ -70,7 +70,7 @@ class ListMessagesResponse(_message.Message):
     next_page_token: str
     def __init__(self, messages: _Optional[_Iterable[_Union[_message_pb2.Message, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
 
-class GetLatestMessageRequest(_message.Message):
+class GetFirstMessageRequest(_message.Message):
     __slots__ = ("dialog_id",)
     DIALOG_ID_FIELD_NUMBER: _ClassVar[int]
     dialog_id: str

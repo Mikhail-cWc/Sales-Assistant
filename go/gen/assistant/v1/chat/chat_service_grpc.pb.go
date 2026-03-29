@@ -21,12 +21,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ChatService_CreateDialog_FullMethodName     = "/assistant.v1.chat.ChatService/CreateDialog"
-	ChatService_ListDialogs_FullMethodName      = "/assistant.v1.chat.ChatService/ListDialogs"
-	ChatService_DeleteDialog_FullMethodName     = "/assistant.v1.chat.ChatService/DeleteDialog"
-	ChatService_SendMessage_FullMethodName      = "/assistant.v1.chat.ChatService/SendMessage"
-	ChatService_ListMessages_FullMethodName     = "/assistant.v1.chat.ChatService/ListMessages"
-	ChatService_GetLatestMessage_FullMethodName = "/assistant.v1.chat.ChatService/GetLatestMessage"
+	ChatService_CreateDialog_FullMethodName    = "/assistant.v1.chat.ChatService/CreateDialog"
+	ChatService_ListDialogs_FullMethodName     = "/assistant.v1.chat.ChatService/ListDialogs"
+	ChatService_DeleteDialog_FullMethodName    = "/assistant.v1.chat.ChatService/DeleteDialog"
+	ChatService_SendMessage_FullMethodName     = "/assistant.v1.chat.ChatService/SendMessage"
+	ChatService_ListMessages_FullMethodName    = "/assistant.v1.chat.ChatService/ListMessages"
+	ChatService_GetFirstMessage_FullMethodName = "/assistant.v1.chat.ChatService/GetFirstMessage"
 )
 
 // ChatServiceClient is the client API for ChatService service.
@@ -43,7 +43,7 @@ type ChatServiceClient interface {
 	SendMessage(ctx context.Context, in *SendMessageRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[SendMessageResponse], error)
 	// List messages for a dialog
 	ListMessages(ctx context.Context, in *ListMessagesRequest, opts ...grpc.CallOption) (*ListMessagesResponse, error)
-	GetLatestMessage(ctx context.Context, in *GetLatestMessageRequest, opts ...grpc.CallOption) (*message.Message, error)
+	GetFirstMessage(ctx context.Context, in *GetFirstMessageRequest, opts ...grpc.CallOption) (*message.Message, error)
 }
 
 type chatServiceClient struct {
@@ -113,10 +113,10 @@ func (c *chatServiceClient) ListMessages(ctx context.Context, in *ListMessagesRe
 	return out, nil
 }
 
-func (c *chatServiceClient) GetLatestMessage(ctx context.Context, in *GetLatestMessageRequest, opts ...grpc.CallOption) (*message.Message, error) {
+func (c *chatServiceClient) GetFirstMessage(ctx context.Context, in *GetFirstMessageRequest, opts ...grpc.CallOption) (*message.Message, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(message.Message)
-	err := c.cc.Invoke(ctx, ChatService_GetLatestMessage_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ChatService_GetFirstMessage_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +137,7 @@ type ChatServiceServer interface {
 	SendMessage(*SendMessageRequest, grpc.ServerStreamingServer[SendMessageResponse]) error
 	// List messages for a dialog
 	ListMessages(context.Context, *ListMessagesRequest) (*ListMessagesResponse, error)
-	GetLatestMessage(context.Context, *GetLatestMessageRequest) (*message.Message, error)
+	GetFirstMessage(context.Context, *GetFirstMessageRequest) (*message.Message, error)
 	mustEmbedUnimplementedChatServiceServer()
 }
 
@@ -163,8 +163,8 @@ func (UnimplementedChatServiceServer) SendMessage(*SendMessageRequest, grpc.Serv
 func (UnimplementedChatServiceServer) ListMessages(context.Context, *ListMessagesRequest) (*ListMessagesResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListMessages not implemented")
 }
-func (UnimplementedChatServiceServer) GetLatestMessage(context.Context, *GetLatestMessageRequest) (*message.Message, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method GetLatestMessage not implemented")
+func (UnimplementedChatServiceServer) GetFirstMessage(context.Context, *GetFirstMessageRequest) (*message.Message, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetFirstMessage not implemented")
 }
 func (UnimplementedChatServiceServer) mustEmbedUnimplementedChatServiceServer() {}
 func (UnimplementedChatServiceServer) testEmbeddedByValue()                     {}
@@ -270,20 +270,20 @@ func _ChatService_ListMessages_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
-func _ChatService_GetLatestMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetLatestMessageRequest)
+func _ChatService_GetFirstMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetFirstMessageRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ChatServiceServer).GetLatestMessage(ctx, in)
+		return srv.(ChatServiceServer).GetFirstMessage(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: ChatService_GetLatestMessage_FullMethodName,
+		FullMethod: ChatService_GetFirstMessage_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ChatServiceServer).GetLatestMessage(ctx, req.(*GetLatestMessageRequest))
+		return srv.(ChatServiceServer).GetFirstMessage(ctx, req.(*GetFirstMessageRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -312,8 +312,8 @@ var ChatService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _ChatService_ListMessages_Handler,
 		},
 		{
-			MethodName: "GetLatestMessage",
-			Handler:    _ChatService_GetLatestMessage_Handler,
+			MethodName: "GetFirstMessage",
+			Handler:    _ChatService_GetFirstMessage_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{
