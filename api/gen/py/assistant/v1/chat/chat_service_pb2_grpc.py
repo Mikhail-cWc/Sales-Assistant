@@ -42,9 +42,9 @@ class ChatServiceStub(object):
                 request_serializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.ListMessagesRequest.SerializeToString,
                 response_deserializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.ListMessagesResponse.FromString,
                 )
-        self.GetLatestMessage = channel.unary_unary(
-                '/assistant.v1.chat.ChatService/GetLatestMessage',
-                request_serializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetLatestMessageRequest.SerializeToString,
+        self.GetFirstMessage = channel.unary_unary(
+                '/assistant.v1.chat.ChatService/GetFirstMessage',
+                request_serializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetFirstMessageRequest.SerializeToString,
                 response_deserializer=assistant_dot_v1_dot_message_dot_message__pb2.Message.FromString,
                 )
 
@@ -87,7 +87,7 @@ class ChatServiceServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
-    def GetLatestMessage(self, request, context):
+    def GetFirstMessage(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -121,9 +121,9 @@ def add_ChatServiceServicer_to_server(servicer, server):
                     request_deserializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.ListMessagesRequest.FromString,
                     response_serializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.ListMessagesResponse.SerializeToString,
             ),
-            'GetLatestMessage': grpc.unary_unary_rpc_method_handler(
-                    servicer.GetLatestMessage,
-                    request_deserializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetLatestMessageRequest.FromString,
+            'GetFirstMessage': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetFirstMessage,
+                    request_deserializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetFirstMessageRequest.FromString,
                     response_serializer=assistant_dot_v1_dot_message_dot_message__pb2.Message.SerializeToString,
             ),
     }
@@ -222,7 +222,7 @@ class ChatService(object):
             insecure, call_credentials, compression, wait_for_ready, timeout, metadata)
 
     @staticmethod
-    def GetLatestMessage(request,
+    def GetFirstMessage(request,
             target,
             options=(),
             channel_credentials=None,
@@ -232,8 +232,8 @@ class ChatService(object):
             wait_for_ready=None,
             timeout=None,
             metadata=None):
-        return grpc.experimental.unary_unary(request, target, '/assistant.v1.chat.ChatService/GetLatestMessage',
-            assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetLatestMessageRequest.SerializeToString,
+        return grpc.experimental.unary_unary(request, target, '/assistant.v1.chat.ChatService/GetFirstMessage',
+            assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetFirstMessageRequest.SerializeToString,
             assistant_dot_v1_dot_message_dot_message__pb2.Message.FromString,
             options, channel_credentials,
             insecure, call_credentials, compression, wait_for_ready, timeout, metadata)

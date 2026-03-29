@@ -49,9 +49,9 @@ service ChatService {
     };
   }
 
-  rpc GetLatestMessage(GetLatestMessageRequest) returns (assistant.v1.message.Message) {
+  rpc GetFirstMessage(GetFirstMessageRequest) returns (assistant.v1.message.Message) {
     option (google.api.http) = {
-      get: "/v1/chat/dialogs/{dialog_id}/messages/latest"
+      get: "/v1/chat/dialogs/{dialog_id}/messages/first"
     };
   }
 }
@@ -95,6 +95,6 @@ message ListMessagesResponse {
   string next_page_token = 2;
 }
 
-message GetLatestMessageRequest {
+message GetFirstMessageRequest {
   string dialog_id = 1;
 }

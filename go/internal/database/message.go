@@ -103,12 +103,12 @@ func (db *DB) GetMessage(ctx context.Context, id string) (*Message, error) {
 	return &msg, nil
 }
 
-func (db *DB) GetLatestMessage(ctx context.Context, dialogID string) (*Message, error) {
+func (db *DB) GetFirstMessage(ctx context.Context, dialogID string) (*Message, error) {
 	query := `
 		SELECT m.id, m.dialog_id, m.content, m.message_type, m.created_at
 		FROM messages as m
 		INNER JOIN dialogs d on d.id = m.dialog_id AND d.id = $1
-		ORDER BY m.created_at DESC
+		ORDER BY m.created_at ASC
 		LIMIT 1
 	`
 
@@ -121,7 +121,7 @@ func (db *DB) GetLatestMessage(ctx context.Context, dialogID string) (*Message, 
 	case errors.Is(err, sql.ErrNoRows):
 		return nil, ErrNotFound
 	case err != nil:
-		return nil, fmt.Errorf("get latest message: %w", err)
+		return nil, fmt.Errorf("get first message: %w", err)
 	}
 
 	return &msg, nil
