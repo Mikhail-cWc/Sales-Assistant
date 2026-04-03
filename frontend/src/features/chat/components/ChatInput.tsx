@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { SendHorizontal } from "lucide-react";
-import { useChatStore } from "../../../app/strore";
+import { useChatStore } from "../../../app/store";
 
 export const ChatInput: React.FC = () => {
   const [input, setInput] = useState("");

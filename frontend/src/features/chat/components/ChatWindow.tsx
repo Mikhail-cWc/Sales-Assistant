@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { useChatStore } from "../../../app/strore";
+import { useChatStore } from "../../../app/store";
 import { MessageBubble } from "./MessageBubble";
 import { ChatInput } from "./ChatInput";
 import { MessageSquareDashed } from "lucide-react";

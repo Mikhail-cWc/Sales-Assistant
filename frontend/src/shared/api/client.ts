@@ -2,6 +2,26 @@ import { config } from "../config";
 
 const BASE_URL = config.API_URL;
 
+/**
+ * Получение токена из localStorage
+ */
+const getToken = (): string | null => {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("auth_token");
+};
+
+/**
+ * Получение заголовков с токеном авторизации
+ */
+const getAuthHeaders = (): Record<string, string> => {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const token = getToken();
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  return headers;
+};
+
 
 /**
  * Кастомный класс ошибки для обработки проблем с API
@@ -34,7 +54,9 @@ export const apiClient = {
       );
     }
 
-    const response = await fetch(url.toString());
+    const response = await fetch(url.toString(), {
+      headers: getAuthHeaders(),
+    });
 
     // Если статус не 2xx, выбрасываем нашу ApiError
     if (!response.ok) {
@@ -47,10 +69,12 @@ export const apiClient = {
   /**
    * POST-запрос для отправки данных
    */
-  async post<T>(endpoint: string, body: unknown): Promise<T> {
+  async post<T>(endpoint: string, body: unknown, customHeaders?: Record<string, string>): Promise<T> {
+    const headers = customHeaders ? { ...getAuthHeaders(), ...customHeaders } : getAuthHeaders();
+    
     const response = await fetch(`${BASE_URL}${endpoint}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(body),
     });
 
@@ -67,6 +91,7 @@ export const apiClient = {
   async delete(endpoint: string): Promise<void> {
     const response = await fetch(`${BASE_URL}${endpoint}`, {
       method: "DELETE",
+      headers: getAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -81,7 +106,7 @@ export const apiClient = {
   async *streamChat(endpoint: string, body: unknown) {
     const response = await fetch(`${BASE_URL}${endpoint}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders(),
       body: JSON.stringify(body),
     });
 

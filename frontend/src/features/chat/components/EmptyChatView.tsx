@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { SendHorizontal } from "lucide-react";
-import { useChatStore } from "../../../app/strore";
+import { useChatStore } from "../../../app/store";
 
 const SUGGESTIONS = [
   { icon: "📦", text: "Где посмотреть поставки товаров?" },
