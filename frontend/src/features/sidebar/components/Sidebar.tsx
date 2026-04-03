@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
-import { Plus } from "lucide-react";
-import { useChatStore } from "../../../app/strore";
+import { Plus, LogOut, User } from "lucide-react";
+import { useChatStore } from "../../../app/store";
 import { SidebarItem } from "./SidebarItem";
 
 export const Sidebar: React.FC = () => {
@@ -12,6 +12,8 @@ export const Sidebar: React.FC = () => {
     selectChat,
     createChat,
     deleteChat,
+    logout,
+    user,
   } = useChatStore();
 
   useEffect(() => {
@@ -20,6 +22,7 @@ export const Sidebar: React.FC = () => {
 
   return (
     <aside className="w-64 h-full border-r border-gray-200 bg-white flex flex-col">
+      {/* Хедер с кнопкой нового чата */}
       <div className="p-4 border-b border-gray-100">
         <button
           onClick={() => createChat()}
@@ -30,6 +33,7 @@ export const Sidebar: React.FC = () => {
         </button>
       </div>
 
+      {/* Список чатов */}
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
         {isLoadingChats && chats.length === 0 && (
           <>
@@ -60,6 +64,27 @@ export const Sidebar: React.FC = () => {
             onDelete={deleteChat}
           />
         ))}
+      </div>
+
+      {/* Футер с профилем и logout */}
+      <div className="p-3 border-t border-gray-100">
+        <div className="flex items-center gap-3 p-2 rounded-lg bg-gray-50">
+          <div className="w-8 h-8 bg-gradient-to-br from-[#cb11ab] to-[#481173] rounded-full flex items-center justify-center">
+            <User size={14} className="text-white" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-gray-900 truncate">
+              {user?.username || "Пользователь"}
+            </p>
+          </div>
+          <button
+            onClick={logout}
+            className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
+            title="Выйти"
+          >
+            <LogOut size={16} />
+          </button>
+        </div>
       </div>
     </aside>
   );

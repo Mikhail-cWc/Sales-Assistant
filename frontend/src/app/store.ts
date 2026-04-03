@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { apiClient } from "../shared/api/client";
-import type { Message, ChatPreview } from "./types";
+import { authApi } from "../shared/api/auth";
+import type { Message, ChatPreview, User, LoginCredentials, RegisterCredentials } from "./types";
 
 /**
  * Структуры описывают ответы, которые мы ожидаем от backend 
@@ -47,11 +48,22 @@ interface ChatState {
   isLoadingMessages: boolean;   // спинер загрузки чата
   isSending: boolean;           // блокировка отправки при стриминге
 
+  // Auth state
+  isAuthenticated: boolean;     // авторизован ли пользователь
+  user: User | null;            // данные текущего пользователя
+  isLoadingAuth: boolean;       // спинер загрузки авторизации
+
   loadChats: () => Promise<void>;
   selectChat: (chatId: string) => Promise<void>;
   createChat: () => Promise<void>;
   deleteChat: (chatId: string) => Promise<void>;
   sendMessage: (content: string) => Promise<void>;
+
+  // Auth methods
+  login: (credentials: LoginCredentials) => Promise<void>;
+  register: (credentials: RegisterCredentials) => Promise<void>;
+  logout: () => void;
+  checkAuth: () => void;        // проверка токена при загрузке
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -61,6 +73,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
   isLoadingChats: false,
   isLoadingMessages: false,
   isSending: false,
+
+  // Auth state
+  isAuthenticated: false,
+  user: null,
+  isLoadingAuth: true,
 
   /**
    * Загрузка списка чатов
@@ -315,6 +332,107 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }));
     } finally {
       set({ isSending: false });
+    }
+  },
+
+  // ==================== Auth Methods ====================
+
+  /**
+   * Вход пользователя
+   */
+  login: async (credentials) => {
+    console.log('[AUTH] Login attempt:', { username: credentials.username, password: '***' });
+    set({ isLoadingAuth: true });
+    try {
+      const response = await authApi.login(credentials);
+      console.log('[AUTH] Login response:', response);
+
+      // Сохраняем токен в localStorage
+      localStorage.setItem("auth_token", response.token);
+      console.log('[AUTH] Token saved to localStorage');
+
+      // Сохраняем данные пользователя
+      set({
+        isAuthenticated: true,
+        user: { username: credentials.username },
+        isLoadingAuth: false,
+      });
+      console.log('[AUTH] Login successful, state updated');
+    } catch (error) {
+      console.error('[AUTH] Login failed:', error);
+      set({ isLoadingAuth: false });
+      throw error;
+    }
+  },
+
+  /**
+   * Регистрация пользователя
+   */
+  register: async (credentials) => {
+    console.log('[AUTH] Register attempt:', { username: credentials.username, password: '***' });
+    set({ isLoadingAuth: true });
+    try {
+      const response = await authApi.register(credentials);
+      console.log('[AUTH] Register response:', response);
+
+      // Сохраняем токен в localStorage
+      localStorage.setItem("auth_token", response.token);
+      console.log('[AUTH] Token saved to localStorage');
+
+      // Сохраняем данные пользователя
+      set({
+        isAuthenticated: true,
+        user: { username: credentials.username },
+        isLoadingAuth: false,
+      });
+      console.log('[AUTH] Register successful, state updated');
+    } catch (error) {
+      console.error('[AUTH] Register failed:', error);
+      set({ isLoadingAuth: false });
+      throw error;
+    }
+  },
+
+  /**
+   * Выход пользователя
+   */
+  logout: () => {
+    // Удаляем токен
+    localStorage.removeItem("auth_token");
+    
+    // Сбрасываем состояние
+    set({
+      isAuthenticated: false,
+      user: null,
+      currentChatId: null,
+      chats: [],
+      messages: [],
+    });
+  },
+
+  /**
+   * Проверка токена при загрузке приложения
+   */
+  checkAuth: () => {
+    const token = localStorage.getItem("auth_token");
+    const currentState = get();
+    
+    // Если уже авторизован, не делаем ничего
+    if (currentState.isAuthenticated && currentState.user) {
+      set({ isLoadingAuth: false });
+      return;
+    }
+    
+    if (token) {
+      // Токен есть - считаем пользователя авторизованным
+      // Здесь можно добавить валидацию токена через API
+      set({ 
+        isAuthenticated: true, 
+        user: { username: "User" }, // TODO: получить из токена или API
+        isLoadingAuth: false 
+      });
+    } else {
+      set({ isAuthenticated: false, isLoadingAuth: false });
     }
   },
 }));

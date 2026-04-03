@@ -27,3 +27,35 @@ export interface ChatResponse {
   dialogs: ChatPreview[];
   next_page_token?: string;
 }
+
+// ==================== Auth Types ====================
+
+/**
+ * Данные пользователя после авторизации
+ */
+export interface User {
+  username: string;
+}
+
+/**
+ * Данные для входа
+ */
+export interface LoginCredentials {
+  username: string;
+  password: string;
+}
+
+/**
+ * Данные для регистрации
+ */
+export interface RegisterCredentials {
+  username: string;
+  password: string;
+}
+
+/**
+ * Ответ от API при login/register
+ */
+export interface AuthResponse {
+  token: string;
+}
