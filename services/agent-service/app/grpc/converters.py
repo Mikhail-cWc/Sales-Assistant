@@ -4,7 +4,7 @@ from api.gen.py.assistant.v1.message import message_pb2
 from api.gen.py.assistant.v1.agent import agent_pb2, agent_service_pb2
 
 from ..models.message import Message, MessageRole
-from ..models.rag import RAGRequest, RAGResponse
+from ..models.rag import RAGRequest
 
 
 def proto_to_message(proto_msg: message_pb2.Message) -> Message:
@@ -90,18 +90,17 @@ def proto_to_agent_request(
     )
 
 
-def agent_response_to_proto(
-    rag_response: RAGResponse,
-) -> agent_service_pb2.GenerateAnswerResponse:
-    """
-    Конвертирует RAGResponse в proto GenerateAnswerResponse.
+_TOOL_NAME_MAP = {
+    "rag_search":     agent_pb2.TOOL_NAME_RAG_SEARCH,
+    "wb_news":        agent_pb2.TOOL_NAME_WB_NEWS,
+    "analytics":      agent_pb2.TOOL_NAME_ANALYTICS,
+    "product_search": agent_pb2.TOOL_NAME_PRODUCT_SEARCH,
+}
 
-    :param rag_response: Внутренняя модель RAGResponse
-    :returns: Proto ответ
-    """
-    metadata = agent_pb2.AgentMetadata(source_urls=rag_response.sources)
 
-    response = agent_service_pb2.GenerateAnswerResponse()
-    response.metadata.CopyFrom(metadata)
+def tool_name_to_proto(name: str) -> agent_pb2.ToolName:
+    return _TOOL_NAME_MAP.get(name, agent_pb2.TOOL_NAME_UNSPECIFIED)
 
-    return response
+
+def build_source_reference(url: str, tool: str) -> agent_pb2.SourceReference:
+    return agent_pb2.SourceReference(url=url, tool=tool)

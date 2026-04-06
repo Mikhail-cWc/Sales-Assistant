@@ -4,6 +4,67 @@ package assistant.v1.agent;
 
 option go_package = "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent;agent";
 
+enum ToolName {
+  TOOL_NAME_UNSPECIFIED    = 0;
+  TOOL_NAME_RAG_SEARCH     = 1;
+  TOOL_NAME_WB_NEWS        = 2;
+  TOOL_NAME_ANALYTICS      = 3;
+  TOOL_NAME_PRODUCT_SEARCH = 4;
+}
+
+message SourceReference {
+  string url   = 1;
+  string title = 2;
+  string tool  = 3;
+}
+
 message AgentMetadata {
-  repeated string source_urls = 1;
+  reserved 1;
+  reserved "source_urls";
+
+  repeated SourceReference sources          = 2;
+  int32                    total_tool_calls = 3;
+  int64                    latency_ms       = 4;
+}
+
+message TextChunkEvent {
+  string content = 1;
+}
+
+message ThinkingChunkEvent {
+  string content = 1;
+}
+
+message ToolStartEvent {
+  string   call_id   = 1;
+  ToolName tool_name = 2;
+  string   raw_input = 3;
+}
+
+message ToolEndEvent {
+  string   call_id      = 1;
+  ToolName tool_name    = 2;
+  bool     success      = 3;
+  string   error_detail = 4;
+}
+
+message ErrorEvent {
+  string code    = 1;
+  string message = 2;
+}
+
+message CompletionEvent {
+  string        full_text = 1;
+  AgentMetadata metadata  = 2;
+}
+
+message StreamEvent {
+  oneof event {
+    TextChunkEvent     text_chunk  = 1;
+    ToolStartEvent     tool_start  = 2;
+    ToolEndEvent       tool_end    = 3;
+    ThinkingChunkEvent thinking    = 4;
+    ErrorEvent         error       = 5;
+    CompletionEvent    completion  = 6;
+  }
 }

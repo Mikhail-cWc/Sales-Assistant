@@ -21,16 +21,133 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type AgentMetadata struct {
+type ToolName int32
+
+const (
+	ToolName_TOOL_NAME_UNSPECIFIED    ToolName = 0
+	ToolName_TOOL_NAME_RAG_SEARCH     ToolName = 1
+	ToolName_TOOL_NAME_WB_NEWS        ToolName = 2
+	ToolName_TOOL_NAME_ANALYTICS      ToolName = 3
+	ToolName_TOOL_NAME_PRODUCT_SEARCH ToolName = 4
+)
+
+// Enum value maps for ToolName.
+var (
+	ToolName_name = map[int32]string{
+		0: "TOOL_NAME_UNSPECIFIED",
+		1: "TOOL_NAME_RAG_SEARCH",
+		2: "TOOL_NAME_WB_NEWS",
+		3: "TOOL_NAME_ANALYTICS",
+		4: "TOOL_NAME_PRODUCT_SEARCH",
+	}
+	ToolName_value = map[string]int32{
+		"TOOL_NAME_UNSPECIFIED":    0,
+		"TOOL_NAME_RAG_SEARCH":     1,
+		"TOOL_NAME_WB_NEWS":        2,
+		"TOOL_NAME_ANALYTICS":      3,
+		"TOOL_NAME_PRODUCT_SEARCH": 4,
+	}
+)
+
+func (x ToolName) Enum() *ToolName {
+	p := new(ToolName)
+	*p = x
+	return p
+}
+
+func (x ToolName) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ToolName) Descriptor() protoreflect.EnumDescriptor {
+	return file_assistant_v1_agent_agent_proto_enumTypes[0].Descriptor()
+}
+
+func (ToolName) Type() protoreflect.EnumType {
+	return &file_assistant_v1_agent_agent_proto_enumTypes[0]
+}
+
+func (x ToolName) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ToolName.Descriptor instead.
+func (ToolName) EnumDescriptor() ([]byte, []int) {
+	return file_assistant_v1_agent_agent_proto_rawDescGZIP(), []int{0}
+}
+
+type SourceReference struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	SourceUrls    []string               `protobuf:"bytes,1,rep,name=source_urls,json=sourceUrls,proto3" json:"source_urls,omitempty"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Tool          string                 `protobuf:"bytes,3,opt,name=tool,proto3" json:"tool,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
+func (x *SourceReference) Reset() {
+	*x = SourceReference{}
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SourceReference) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SourceReference) ProtoMessage() {}
+
+func (x *SourceReference) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SourceReference.ProtoReflect.Descriptor instead.
+func (*SourceReference) Descriptor() ([]byte, []int) {
+	return file_assistant_v1_agent_agent_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *SourceReference) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *SourceReference) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *SourceReference) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+type AgentMetadata struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Sources        []*SourceReference     `protobuf:"bytes,2,rep,name=sources,proto3" json:"sources,omitempty"`
+	TotalToolCalls int32                  `protobuf:"varint,3,opt,name=total_tool_calls,json=totalToolCalls,proto3" json:"total_tool_calls,omitempty"`
+	LatencyMs      int64                  `protobuf:"varint,4,opt,name=latency_ms,json=latencyMs,proto3" json:"latency_ms,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
 func (x *AgentMetadata) Reset() {
 	*x = AgentMetadata{}
-	mi := &file_assistant_v1_agent_agent_proto_msgTypes[0]
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -42,7 +159,7 @@ func (x *AgentMetadata) String() string {
 func (*AgentMetadata) ProtoMessage() {}
 
 func (x *AgentMetadata) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1_agent_agent_proto_msgTypes[0]
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -55,24 +172,548 @@ func (x *AgentMetadata) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentMetadata.ProtoReflect.Descriptor instead.
 func (*AgentMetadata) Descriptor() ([]byte, []int) {
-	return file_assistant_v1_agent_agent_proto_rawDescGZIP(), []int{0}
+	return file_assistant_v1_agent_agent_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *AgentMetadata) GetSourceUrls() []string {
+func (x *AgentMetadata) GetSources() []*SourceReference {
 	if x != nil {
-		return x.SourceUrls
+		return x.Sources
 	}
 	return nil
 }
+
+func (x *AgentMetadata) GetTotalToolCalls() int32 {
+	if x != nil {
+		return x.TotalToolCalls
+	}
+	return 0
+}
+
+func (x *AgentMetadata) GetLatencyMs() int64 {
+	if x != nil {
+		return x.LatencyMs
+	}
+	return 0
+}
+
+type TextChunkEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Content       string                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TextChunkEvent) Reset() {
+	*x = TextChunkEvent{}
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TextChunkEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TextChunkEvent) ProtoMessage() {}
+
+func (x *TextChunkEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TextChunkEvent.ProtoReflect.Descriptor instead.
+func (*TextChunkEvent) Descriptor() ([]byte, []int) {
+	return file_assistant_v1_agent_agent_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *TextChunkEvent) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+type ThinkingChunkEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Content       string                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ThinkingChunkEvent) Reset() {
+	*x = ThinkingChunkEvent{}
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ThinkingChunkEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ThinkingChunkEvent) ProtoMessage() {}
+
+func (x *ThinkingChunkEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ThinkingChunkEvent.ProtoReflect.Descriptor instead.
+func (*ThinkingChunkEvent) Descriptor() ([]byte, []int) {
+	return file_assistant_v1_agent_agent_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ThinkingChunkEvent) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+type ToolStartEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CallId        string                 `protobuf:"bytes,1,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
+	ToolName      ToolName               `protobuf:"varint,2,opt,name=tool_name,json=toolName,proto3,enum=assistant.v1.agent.ToolName" json:"tool_name,omitempty"`
+	RawInput      string                 `protobuf:"bytes,3,opt,name=raw_input,json=rawInput,proto3" json:"raw_input,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToolStartEvent) Reset() {
+	*x = ToolStartEvent{}
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolStartEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolStartEvent) ProtoMessage() {}
+
+func (x *ToolStartEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolStartEvent.ProtoReflect.Descriptor instead.
+func (*ToolStartEvent) Descriptor() ([]byte, []int) {
+	return file_assistant_v1_agent_agent_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ToolStartEvent) GetCallId() string {
+	if x != nil {
+		return x.CallId
+	}
+	return ""
+}
+
+func (x *ToolStartEvent) GetToolName() ToolName {
+	if x != nil {
+		return x.ToolName
+	}
+	return ToolName_TOOL_NAME_UNSPECIFIED
+}
+
+func (x *ToolStartEvent) GetRawInput() string {
+	if x != nil {
+		return x.RawInput
+	}
+	return ""
+}
+
+type ToolEndEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CallId        string                 `protobuf:"bytes,1,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
+	ToolName      ToolName               `protobuf:"varint,2,opt,name=tool_name,json=toolName,proto3,enum=assistant.v1.agent.ToolName" json:"tool_name,omitempty"`
+	Success       bool                   `protobuf:"varint,3,opt,name=success,proto3" json:"success,omitempty"`
+	ErrorDetail   string                 `protobuf:"bytes,4,opt,name=error_detail,json=errorDetail,proto3" json:"error_detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToolEndEvent) Reset() {
+	*x = ToolEndEvent{}
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolEndEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolEndEvent) ProtoMessage() {}
+
+func (x *ToolEndEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolEndEvent.ProtoReflect.Descriptor instead.
+func (*ToolEndEvent) Descriptor() ([]byte, []int) {
+	return file_assistant_v1_agent_agent_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ToolEndEvent) GetCallId() string {
+	if x != nil {
+		return x.CallId
+	}
+	return ""
+}
+
+func (x *ToolEndEvent) GetToolName() ToolName {
+	if x != nil {
+		return x.ToolName
+	}
+	return ToolName_TOOL_NAME_UNSPECIFIED
+}
+
+func (x *ToolEndEvent) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
+func (x *ToolEndEvent) GetErrorDetail() string {
+	if x != nil {
+		return x.ErrorDetail
+	}
+	return ""
+}
+
+type ErrorEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ErrorEvent) Reset() {
+	*x = ErrorEvent{}
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ErrorEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ErrorEvent) ProtoMessage() {}
+
+func (x *ErrorEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ErrorEvent.ProtoReflect.Descriptor instead.
+func (*ErrorEvent) Descriptor() ([]byte, []int) {
+	return file_assistant_v1_agent_agent_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ErrorEvent) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *ErrorEvent) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type CompletionEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FullText      string                 `protobuf:"bytes,1,opt,name=full_text,json=fullText,proto3" json:"full_text,omitempty"`
+	Metadata      *AgentMetadata         `protobuf:"bytes,2,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompletionEvent) Reset() {
+	*x = CompletionEvent{}
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompletionEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompletionEvent) ProtoMessage() {}
+
+func (x *CompletionEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompletionEvent.ProtoReflect.Descriptor instead.
+func (*CompletionEvent) Descriptor() ([]byte, []int) {
+	return file_assistant_v1_agent_agent_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *CompletionEvent) GetFullText() string {
+	if x != nil {
+		return x.FullText
+	}
+	return ""
+}
+
+func (x *CompletionEvent) GetMetadata() *AgentMetadata {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+type StreamEvent struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Event:
+	//
+	//	*StreamEvent_TextChunk
+	//	*StreamEvent_ToolStart
+	//	*StreamEvent_ToolEnd
+	//	*StreamEvent_Thinking
+	//	*StreamEvent_Error
+	//	*StreamEvent_Completion
+	Event         isStreamEvent_Event `protobuf_oneof:"event"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamEvent) Reset() {
+	*x = StreamEvent{}
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamEvent) ProtoMessage() {}
+
+func (x *StreamEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamEvent.ProtoReflect.Descriptor instead.
+func (*StreamEvent) Descriptor() ([]byte, []int) {
+	return file_assistant_v1_agent_agent_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *StreamEvent) GetEvent() isStreamEvent_Event {
+	if x != nil {
+		return x.Event
+	}
+	return nil
+}
+
+func (x *StreamEvent) GetTextChunk() *TextChunkEvent {
+	if x != nil {
+		if x, ok := x.Event.(*StreamEvent_TextChunk); ok {
+			return x.TextChunk
+		}
+	}
+	return nil
+}
+
+func (x *StreamEvent) GetToolStart() *ToolStartEvent {
+	if x != nil {
+		if x, ok := x.Event.(*StreamEvent_ToolStart); ok {
+			return x.ToolStart
+		}
+	}
+	return nil
+}
+
+func (x *StreamEvent) GetToolEnd() *ToolEndEvent {
+	if x != nil {
+		if x, ok := x.Event.(*StreamEvent_ToolEnd); ok {
+			return x.ToolEnd
+		}
+	}
+	return nil
+}
+
+func (x *StreamEvent) GetThinking() *ThinkingChunkEvent {
+	if x != nil {
+		if x, ok := x.Event.(*StreamEvent_Thinking); ok {
+			return x.Thinking
+		}
+	}
+	return nil
+}
+
+func (x *StreamEvent) GetError() *ErrorEvent {
+	if x != nil {
+		if x, ok := x.Event.(*StreamEvent_Error); ok {
+			return x.Error
+		}
+	}
+	return nil
+}
+
+func (x *StreamEvent) GetCompletion() *CompletionEvent {
+	if x != nil {
+		if x, ok := x.Event.(*StreamEvent_Completion); ok {
+			return x.Completion
+		}
+	}
+	return nil
+}
+
+type isStreamEvent_Event interface {
+	isStreamEvent_Event()
+}
+
+type StreamEvent_TextChunk struct {
+	TextChunk *TextChunkEvent `protobuf:"bytes,1,opt,name=text_chunk,json=textChunk,proto3,oneof"`
+}
+
+type StreamEvent_ToolStart struct {
+	ToolStart *ToolStartEvent `protobuf:"bytes,2,opt,name=tool_start,json=toolStart,proto3,oneof"`
+}
+
+type StreamEvent_ToolEnd struct {
+	ToolEnd *ToolEndEvent `protobuf:"bytes,3,opt,name=tool_end,json=toolEnd,proto3,oneof"`
+}
+
+type StreamEvent_Thinking struct {
+	Thinking *ThinkingChunkEvent `protobuf:"bytes,4,opt,name=thinking,proto3,oneof"`
+}
+
+type StreamEvent_Error struct {
+	Error *ErrorEvent `protobuf:"bytes,5,opt,name=error,proto3,oneof"`
+}
+
+type StreamEvent_Completion struct {
+	Completion *CompletionEvent `protobuf:"bytes,6,opt,name=completion,proto3,oneof"`
+}
+
+func (*StreamEvent_TextChunk) isStreamEvent_Event() {}
+
+func (*StreamEvent_ToolStart) isStreamEvent_Event() {}
+
+func (*StreamEvent_ToolEnd) isStreamEvent_Event() {}
+
+func (*StreamEvent_Thinking) isStreamEvent_Event() {}
+
+func (*StreamEvent_Error) isStreamEvent_Event() {}
+
+func (*StreamEvent_Completion) isStreamEvent_Event() {}
 
 var File_assistant_v1_agent_agent_proto protoreflect.FileDescriptor
 
 const file_assistant_v1_agent_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x1eassistant/v1/agent/agent.proto\x12\x12assistant.v1.agent\"0\n" +
-	"\rAgentMetadata\x12\x1f\n" +
-	"\vsource_urls\x18\x01 \x03(\tR\n" +
-	"sourceUrlsBHZFgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent;agentb\x06proto3"
+	"\x1eassistant/v1/agent/agent.proto\x12\x12assistant.v1.agent\"M\n" +
+	"\x0fSourceReference\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
+	"\x04tool\x18\x03 \x01(\tR\x04tool\"\xaa\x01\n" +
+	"\rAgentMetadata\x12=\n" +
+	"\asources\x18\x02 \x03(\v2#.assistant.v1.agent.SourceReferenceR\asources\x12(\n" +
+	"\x10total_tool_calls\x18\x03 \x01(\x05R\x0etotalToolCalls\x12\x1d\n" +
+	"\n" +
+	"latency_ms\x18\x04 \x01(\x03R\tlatencyMsJ\x04\b\x01\x10\x02R\vsource_urls\"*\n" +
+	"\x0eTextChunkEvent\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\tR\acontent\".\n" +
+	"\x12ThinkingChunkEvent\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\tR\acontent\"\x81\x01\n" +
+	"\x0eToolStartEvent\x12\x17\n" +
+	"\acall_id\x18\x01 \x01(\tR\x06callId\x129\n" +
+	"\ttool_name\x18\x02 \x01(\x0e2\x1c.assistant.v1.agent.ToolNameR\btoolName\x12\x1b\n" +
+	"\traw_input\x18\x03 \x01(\tR\brawInput\"\x9f\x01\n" +
+	"\fToolEndEvent\x12\x17\n" +
+	"\acall_id\x18\x01 \x01(\tR\x06callId\x129\n" +
+	"\ttool_name\x18\x02 \x01(\x0e2\x1c.assistant.v1.agent.ToolNameR\btoolName\x12\x18\n" +
+	"\asuccess\x18\x03 \x01(\bR\asuccess\x12!\n" +
+	"\ferror_detail\x18\x04 \x01(\tR\verrorDetail\":\n" +
+	"\n" +
+	"ErrorEvent\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"m\n" +
+	"\x0fCompletionEvent\x12\x1b\n" +
+	"\tfull_text\x18\x01 \x01(\tR\bfullText\x12=\n" +
+	"\bmetadata\x18\x02 \x01(\v2!.assistant.v1.agent.AgentMetadataR\bmetadata\"\xa4\x03\n" +
+	"\vStreamEvent\x12C\n" +
+	"\n" +
+	"text_chunk\x18\x01 \x01(\v2\".assistant.v1.agent.TextChunkEventH\x00R\ttextChunk\x12C\n" +
+	"\n" +
+	"tool_start\x18\x02 \x01(\v2\".assistant.v1.agent.ToolStartEventH\x00R\ttoolStart\x12=\n" +
+	"\btool_end\x18\x03 \x01(\v2 .assistant.v1.agent.ToolEndEventH\x00R\atoolEnd\x12D\n" +
+	"\bthinking\x18\x04 \x01(\v2&.assistant.v1.agent.ThinkingChunkEventH\x00R\bthinking\x126\n" +
+	"\x05error\x18\x05 \x01(\v2\x1e.assistant.v1.agent.ErrorEventH\x00R\x05error\x12E\n" +
+	"\n" +
+	"completion\x18\x06 \x01(\v2#.assistant.v1.agent.CompletionEventH\x00R\n" +
+	"completionB\a\n" +
+	"\x05event*\x8d\x01\n" +
+	"\bToolName\x12\x19\n" +
+	"\x15TOOL_NAME_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14TOOL_NAME_RAG_SEARCH\x10\x01\x12\x15\n" +
+	"\x11TOOL_NAME_WB_NEWS\x10\x02\x12\x17\n" +
+	"\x13TOOL_NAME_ANALYTICS\x10\x03\x12\x1c\n" +
+	"\x18TOOL_NAME_PRODUCT_SEARCH\x10\x04BHZFgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent;agentb\x06proto3"
 
 var (
 	file_assistant_v1_agent_agent_proto_rawDescOnce sync.Once
@@ -86,16 +727,36 @@ func file_assistant_v1_agent_agent_proto_rawDescGZIP() []byte {
 	return file_assistant_v1_agent_agent_proto_rawDescData
 }
 
-var file_assistant_v1_agent_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
+var file_assistant_v1_agent_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_assistant_v1_agent_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_assistant_v1_agent_agent_proto_goTypes = []any{
-	(*AgentMetadata)(nil), // 0: assistant.v1.agent.AgentMetadata
+	(ToolName)(0),              // 0: assistant.v1.agent.ToolName
+	(*SourceReference)(nil),    // 1: assistant.v1.agent.SourceReference
+	(*AgentMetadata)(nil),      // 2: assistant.v1.agent.AgentMetadata
+	(*TextChunkEvent)(nil),     // 3: assistant.v1.agent.TextChunkEvent
+	(*ThinkingChunkEvent)(nil), // 4: assistant.v1.agent.ThinkingChunkEvent
+	(*ToolStartEvent)(nil),     // 5: assistant.v1.agent.ToolStartEvent
+	(*ToolEndEvent)(nil),       // 6: assistant.v1.agent.ToolEndEvent
+	(*ErrorEvent)(nil),         // 7: assistant.v1.agent.ErrorEvent
+	(*CompletionEvent)(nil),    // 8: assistant.v1.agent.CompletionEvent
+	(*StreamEvent)(nil),        // 9: assistant.v1.agent.StreamEvent
 }
 var file_assistant_v1_agent_agent_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	1,  // 0: assistant.v1.agent.AgentMetadata.sources:type_name -> assistant.v1.agent.SourceReference
+	0,  // 1: assistant.v1.agent.ToolStartEvent.tool_name:type_name -> assistant.v1.agent.ToolName
+	0,  // 2: assistant.v1.agent.ToolEndEvent.tool_name:type_name -> assistant.v1.agent.ToolName
+	2,  // 3: assistant.v1.agent.CompletionEvent.metadata:type_name -> assistant.v1.agent.AgentMetadata
+	3,  // 4: assistant.v1.agent.StreamEvent.text_chunk:type_name -> assistant.v1.agent.TextChunkEvent
+	5,  // 5: assistant.v1.agent.StreamEvent.tool_start:type_name -> assistant.v1.agent.ToolStartEvent
+	6,  // 6: assistant.v1.agent.StreamEvent.tool_end:type_name -> assistant.v1.agent.ToolEndEvent
+	4,  // 7: assistant.v1.agent.StreamEvent.thinking:type_name -> assistant.v1.agent.ThinkingChunkEvent
+	7,  // 8: assistant.v1.agent.StreamEvent.error:type_name -> assistant.v1.agent.ErrorEvent
+	8,  // 9: assistant.v1.agent.StreamEvent.completion:type_name -> assistant.v1.agent.CompletionEvent
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_assistant_v1_agent_agent_proto_init() }
@@ -103,18 +764,27 @@ func file_assistant_v1_agent_agent_proto_init() {
 	if File_assistant_v1_agent_agent_proto != nil {
 		return
 	}
+	file_assistant_v1_agent_agent_proto_msgTypes[8].OneofWrappers = []any{
+		(*StreamEvent_TextChunk)(nil),
+		(*StreamEvent_ToolStart)(nil),
+		(*StreamEvent_ToolEnd)(nil),
+		(*StreamEvent_Thinking)(nil),
+		(*StreamEvent_Error)(nil),
+		(*StreamEvent_Completion)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_assistant_v1_agent_agent_proto_rawDesc), len(file_assistant_v1_agent_agent_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   1,
+			NumEnums:      1,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_assistant_v1_agent_agent_proto_goTypes,
 		DependencyIndexes: file_assistant_v1_agent_agent_proto_depIdxs,
+		EnumInfos:         file_assistant_v1_agent_agent_proto_enumTypes,
 		MessageInfos:      file_assistant_v1_agent_agent_proto_msgTypes,
 	}.Build()
 	File_assistant_v1_agent_agent_proto = out.File

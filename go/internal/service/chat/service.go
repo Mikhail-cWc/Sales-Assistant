@@ -2,6 +2,8 @@ package chat
 
 import (
 	"context"
+	"fmt"
+	"io"
 
 	"sales-assistant/internal/database"
 	"sales-assistant/internal/grpcutil"
@@ -187,7 +189,7 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		Query:     req.GetContent(),
 		Context:   protoMessages,
 		TopK:      defaultTopK,
-		UserId:    "",
+		UserId:    buildTestUserID(req.GetDialogId()),
 		SessionId: req.DialogId,
 	}
 
@@ -200,27 +202,30 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 	var assistantContent string
 	for {
 		agentResp, err := agentStream.Recv()
-		if err != nil {
+		if err == io.EOF {
 			break
 		}
+		if err != nil {
+			s.logger.Errorw("agent stream recv error", "error", err)
+			return status.Errorf(codes.Internal, "internal error")
+		}
 
-		switch resp := agentResp.GetResponse().(type) {
-		case *agentpb.GenerateAnswerResponse_Chunk:
+		ev := agentResp.GetEvent()
+		if ev == nil {
+			continue
+		}
+		switch e := ev.GetEvent().(type) {
+		case *agentpb.StreamEvent_Error:
+			s.logger.Warnw("agent stream error",
+				"code", e.Error.GetCode(),
+				"message", e.Error.GetMessage(),
+			)
+		case *agentpb.StreamEvent_Completion:
+			assistantContent = e.Completion.GetFullText()
+		default:
+			// Forward all other events (text, tool_start, tool_end, thinking, etc.) to the client
 			if err := stream.Send(&chat.SendMessageResponse{
-				Response: &chat.SendMessageResponse_Chunk{
-					Chunk: resp.Chunk,
-				},
-			}); err != nil {
-				return err
-			}
-			assistantContent += resp.Chunk
-		case *agentpb.GenerateAnswerResponse_CompleteAnswer:
-			assistantContent = resp.CompleteAnswer
-		case *agentpb.GenerateAnswerResponse_Metadata:
-			if err := stream.Send(&chat.SendMessageResponse{
-				Response: &chat.SendMessageResponse_AgentMetadata{
-					AgentMetadata: resp.Metadata,
-				},
+				Response: &chat.SendMessageResponse_Event{Event: ev},
 			}); err != nil {
 				return err
 			}
@@ -255,6 +260,13 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 	}
 
 	return nil
+}
+
+func buildTestUserID(dialogID string) string {
+	if dialogID == "" {
+		return "test-anonymous-user"
+	}
+	return fmt.Sprintf("test-%s", dialogID)
 }
 
 func (s *Service) ListMessages(ctx context.Context, req *chat.ListMessagesRequest) (*chat.ListMessagesResponse, error) {

@@ -23,11 +23,7 @@ class GenerateAnswerRequest(_message.Message):
     def __init__(self, query: _Optional[str] = ..., context: _Optional[_Iterable[_Union[_message_pb2.Message, _Mapping]]] = ..., top_k: _Optional[int] = ..., user_id: _Optional[str] = ..., session_id: _Optional[str] = ...) -> None: ...
 
 class GenerateAnswerResponse(_message.Message):
-    __slots__ = ("chunk", "complete_answer", "metadata")
-    CHUNK_FIELD_NUMBER: _ClassVar[int]
-    COMPLETE_ANSWER_FIELD_NUMBER: _ClassVar[int]
-    METADATA_FIELD_NUMBER: _ClassVar[int]
-    chunk: str
-    complete_answer: str
-    metadata: _agent_pb2.AgentMetadata
-    def __init__(self, chunk: _Optional[str] = ..., complete_answer: _Optional[str] = ..., metadata: _Optional[_Union[_agent_pb2.AgentMetadata, _Mapping]] = ...) -> None: ...
+    __slots__ = ("event",)
+    EVENT_FIELD_NUMBER: _ClassVar[int]
+    event: _agent_pb2.StreamEvent
+    def __init__(self, event: _Optional[_Union[_agent_pb2.StreamEvent, _Mapping]] = ...) -> None: ...

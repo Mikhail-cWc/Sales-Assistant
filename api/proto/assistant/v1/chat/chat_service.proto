@@ -72,10 +72,11 @@ message SendMessageRequest {
 
 message SendMessageResponse {
   oneof response {
-    string chunk = 1;
-    assistant.v1.message.Message complete_message = 2;
-    assistant.v1.agent.AgentMetadata agent_metadata = 3;
+    assistant.v1.message.Message   complete_message = 2;
+    assistant.v1.agent.StreamEvent event            = 4;
   }
+  reserved 1, 3;
+  reserved "chunk", "agent_metadata";
 }
 
 message ListMessagesRequest {
