@@ -1,7 +1,7 @@
 import logging
 
 import grpc.aio
-from langchain_openai import ChatOpenAI
+from langchain_openrouter import ChatOpenRouter
 from langfuse.langchain import CallbackHandler as LangfuseCallbackHandler
 from langgraph.checkpoint.memory import InMemorySaver
 
@@ -44,13 +44,14 @@ async def create_grpc_server(config: Config) -> grpc.aio.Server:
         vector_size=config.embeddings.vector_size,
     )
 
-    llm = ChatOpenAI(
+    llm = ChatOpenRouter(
         model=config.llm.model,
         api_key=config.llm.api_key,
         base_url=config.llm.base_url,
         timeout=config.llm.timeout,
         max_retries=config.llm.max_retries,
         streaming=True,
+        reasoning={"effort": "medium"},
     )
 
     retriever = DocumentRetriever(
@@ -95,7 +96,7 @@ async def create_grpc_server(config: Config) -> grpc.aio.Server:
         logger.info(
             "WB integration enabled with source policy",
             extra={
-                "default_source_mode": config.wb_integration.source_policy.default_source_mode,
+                "default_source_mode": config.wb_integration.source_mode,
             },
         )
     else:

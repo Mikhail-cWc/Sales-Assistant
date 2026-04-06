@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	agentpb "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent"
 	"github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/chat"
 	"github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/message"
 	"github.com/google/uuid"
@@ -121,7 +122,7 @@ func sendMessage(client chat.ChatServiceClient, dialogID, content string) {
 		MessageType: message.MessageType_MESSAGE_TYPE_USER,
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
 	stream, err := client.SendMessage(ctx, req)
@@ -130,7 +131,15 @@ func sendMessage(client chat.ChatServiceClient, dialogID, content string) {
 		return
 	}
 
-	fmt.Print("Assistant: ")
+	const (
+		dimGray  = "\x1b[2;90m"
+		reset    = "\x1b[0m"
+		bold     = "\x1b[1m"
+	)
+
+	inThinking := false
+	textStarted := false
+
 	for {
 		resp, err := stream.Recv()
 		if err != nil {
@@ -138,10 +147,46 @@ func sendMessage(client chat.ChatServiceClient, dialogID, content string) {
 		}
 
 		switch r := resp.GetResponse().(type) {
-		case *chat.SendMessageResponse_Chunk:
-			fmt.Print(r.Chunk)
+		case *chat.SendMessageResponse_Event:
+			switch e := r.Event.GetEvent().(type) {
+			case *agentpb.StreamEvent_Thinking:
+				if !inThinking {
+					fmt.Printf("%s╭─ thinking ────────────────────────%s\n", dimGray, reset)
+					fmt.Print(dimGray)
+					inThinking = true
+				}
+				fmt.Print(e.Thinking.GetContent())
+			case *agentpb.StreamEvent_TextChunk:
+				if inThinking {
+					fmt.Printf("%s\n╰───────────────────────────────────%s\n\n", reset, reset)
+					inThinking = false
+				}
+				if !textStarted {
+					fmt.Printf("%sAssistant:%s ", bold, reset)
+					textStarted = true
+				}
+				fmt.Print(e.TextChunk.GetContent())
+			case *agentpb.StreamEvent_ToolStart:
+				fmt.Printf("\n%s[%s: searching...]%s\n", dimGray, e.ToolStart.GetToolName(), reset)
+			case *agentpb.StreamEvent_ToolEnd:
+				if e.ToolEnd.GetSuccess() {
+					fmt.Printf("%s[%s: done]%s\n", dimGray, e.ToolEnd.GetToolName(), reset)
+				} else {
+					fmt.Printf("%s[%s: error — %s]%s\n", dimGray, e.ToolEnd.GetToolName(), e.ToolEnd.GetErrorDetail(), reset)
+				}
+			case *agentpb.StreamEvent_Error:
+				fmt.Printf("\n[Error: %s]\n", e.Error.GetMessage())
+			case *agentpb.StreamEvent_Completion:
+				// text was already streamed incrementally via TextChunk
+			}
 		case *chat.SendMessageResponse_CompleteMessage:
 		}
+	}
+	if inThinking {
+		fmt.Printf("%s\n╰───────────────────────────────────%s\n", reset, reset)
+	}
+	if !textStarted {
+		fmt.Print("Assistant: ")
 	}
 	fmt.Println()
 }

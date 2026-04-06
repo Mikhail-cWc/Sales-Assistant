@@ -1,13 +1,13 @@
 import logging
 
-from langchain_openai import ChatOpenAI
+from langchain_openrouter import ChatOpenRouter
 from langgraph.prebuilt import create_react_agent
 
 logger = logging.getLogger(__name__)
 
 
 def create_sales_assistant_agent(
-    llm: ChatOpenAI,
+    llm: ChatOpenRouter,
     tools: list,
     system_prompt: str,
     *,

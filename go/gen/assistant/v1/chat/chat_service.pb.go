@@ -237,9 +237,8 @@ type SendMessageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Response:
 	//
-	//	*SendMessageResponse_Chunk
 	//	*SendMessageResponse_CompleteMessage
-	//	*SendMessageResponse_AgentMetadata
+	//	*SendMessageResponse_Event
 	Response      isSendMessageResponse_Response `protobuf_oneof:"response"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -282,15 +281,6 @@ func (x *SendMessageResponse) GetResponse() isSendMessageResponse_Response {
 	return nil
 }
 
-func (x *SendMessageResponse) GetChunk() string {
-	if x != nil {
-		if x, ok := x.Response.(*SendMessageResponse_Chunk); ok {
-			return x.Chunk
-		}
-	}
-	return ""
-}
-
 func (x *SendMessageResponse) GetCompleteMessage() *message.Message {
 	if x != nil {
 		if x, ok := x.Response.(*SendMessageResponse_CompleteMessage); ok {
@@ -300,10 +290,10 @@ func (x *SendMessageResponse) GetCompleteMessage() *message.Message {
 	return nil
 }
 
-func (x *SendMessageResponse) GetAgentMetadata() *agent.AgentMetadata {
+func (x *SendMessageResponse) GetEvent() *agent.StreamEvent {
 	if x != nil {
-		if x, ok := x.Response.(*SendMessageResponse_AgentMetadata); ok {
-			return x.AgentMetadata
+		if x, ok := x.Response.(*SendMessageResponse_Event); ok {
+			return x.Event
 		}
 	}
 	return nil
@@ -313,23 +303,17 @@ type isSendMessageResponse_Response interface {
 	isSendMessageResponse_Response()
 }
 
-type SendMessageResponse_Chunk struct {
-	Chunk string `protobuf:"bytes,1,opt,name=chunk,proto3,oneof"`
-}
-
 type SendMessageResponse_CompleteMessage struct {
 	CompleteMessage *message.Message `protobuf:"bytes,2,opt,name=complete_message,json=completeMessage,proto3,oneof"`
 }
 
-type SendMessageResponse_AgentMetadata struct {
-	AgentMetadata *agent.AgentMetadata `protobuf:"bytes,3,opt,name=agent_metadata,json=agentMetadata,proto3,oneof"`
+type SendMessageResponse_Event struct {
+	Event *agent.StreamEvent `protobuf:"bytes,4,opt,name=event,proto3,oneof"`
 }
-
-func (*SendMessageResponse_Chunk) isSendMessageResponse_Response() {}
 
 func (*SendMessageResponse_CompleteMessage) isSendMessageResponse_Response() {}
 
-func (*SendMessageResponse_AgentMetadata) isSendMessageResponse_Response() {}
+func (*SendMessageResponse_Event) isSendMessageResponse_Response() {}
 
 type ListMessagesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -460,13 +444,12 @@ const file_assistant_v1_chat_chat_service_proto_rawDesc = "" +
 	"\x12SendMessageRequest\x12\x1b\n" +
 	"\tdialog_id\x18\x01 \x01(\tR\bdialogId\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12D\n" +
-	"\fmessage_type\x18\x03 \x01(\x0e2!.assistant.v1.message.MessageTypeR\vmessageType\"\xd1\x01\n" +
-	"\x13SendMessageResponse\x12\x16\n" +
-	"\x05chunk\x18\x01 \x01(\tH\x00R\x05chunk\x12J\n" +
-	"\x10complete_message\x18\x02 \x01(\v2\x1d.assistant.v1.message.MessageH\x00R\x0fcompleteMessage\x12J\n" +
-	"\x0eagent_metadata\x18\x03 \x01(\v2!.assistant.v1.agent.AgentMetadataH\x00R\ragentMetadataB\n" +
+	"\fmessage_type\x18\x03 \x01(\x0e2!.assistant.v1.message.MessageTypeR\vmessageType\"\xc9\x01\n" +
+	"\x13SendMessageResponse\x12J\n" +
+	"\x10complete_message\x18\x02 \x01(\v2\x1d.assistant.v1.message.MessageH\x00R\x0fcompleteMessage\x127\n" +
+	"\x05event\x18\x04 \x01(\v2\x1f.assistant.v1.agent.StreamEventH\x00R\x05eventB\n" +
 	"\n" +
-	"\bresponse\"n\n" +
+	"\bresponseJ\x04\b\x01\x10\x02J\x04\b\x03\x10\x04R\x05chunkR\x0eagent_metadata\"n\n" +
 	"\x13ListMessagesRequest\x12\x1b\n" +
 	"\tdialog_id\x18\x01 \x01(\tR\bdialogId\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1d\n" +
@@ -506,14 +489,14 @@ var file_assistant_v1_chat_chat_service_proto_goTypes = []any{
 	(*Dialog)(nil),               // 7: assistant.v1.chat.Dialog
 	(message.MessageType)(0),     // 8: assistant.v1.message.MessageType
 	(*message.Message)(nil),      // 9: assistant.v1.message.Message
-	(*agent.AgentMetadata)(nil),  // 10: assistant.v1.agent.AgentMetadata
+	(*agent.StreamEvent)(nil),    // 10: assistant.v1.agent.StreamEvent
 	(*emptypb.Empty)(nil),        // 11: google.protobuf.Empty
 }
 var file_assistant_v1_chat_chat_service_proto_depIdxs = []int32{
 	7,  // 0: assistant.v1.chat.ListDialogsResponse.dialogs:type_name -> assistant.v1.chat.Dialog
 	8,  // 1: assistant.v1.chat.SendMessageRequest.message_type:type_name -> assistant.v1.message.MessageType
 	9,  // 2: assistant.v1.chat.SendMessageResponse.complete_message:type_name -> assistant.v1.message.Message
-	10, // 3: assistant.v1.chat.SendMessageResponse.agent_metadata:type_name -> assistant.v1.agent.AgentMetadata
+	10, // 3: assistant.v1.chat.SendMessageResponse.event:type_name -> assistant.v1.agent.StreamEvent
 	9,  // 4: assistant.v1.chat.ListMessagesResponse.messages:type_name -> assistant.v1.message.Message
 	11, // 5: assistant.v1.chat.ChatService.CreateDialog:input_type -> google.protobuf.Empty
 	0,  // 6: assistant.v1.chat.ChatService.ListDialogs:input_type -> assistant.v1.chat.ListDialogsRequest
@@ -539,9 +522,8 @@ func file_assistant_v1_chat_chat_service_proto_init() {
 	}
 	file_assistant_v1_chat_chat_proto_init()
 	file_assistant_v1_chat_chat_service_proto_msgTypes[4].OneofWrappers = []any{
-		(*SendMessageResponse_Chunk)(nil),
 		(*SendMessageResponse_CompleteMessage)(nil),
-		(*SendMessageResponse_AgentMetadata)(nil),
+		(*SendMessageResponse_Event)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

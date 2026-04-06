@@ -44,14 +44,12 @@ class SendMessageRequest(_message.Message):
     def __init__(self, dialog_id: _Optional[str] = ..., content: _Optional[str] = ..., message_type: _Optional[_Union[_message_pb2.MessageType, str]] = ...) -> None: ...
 
 class SendMessageResponse(_message.Message):
-    __slots__ = ("chunk", "complete_message", "agent_metadata")
-    CHUNK_FIELD_NUMBER: _ClassVar[int]
+    __slots__ = ("complete_message", "event")
     COMPLETE_MESSAGE_FIELD_NUMBER: _ClassVar[int]
-    AGENT_METADATA_FIELD_NUMBER: _ClassVar[int]
-    chunk: str
+    EVENT_FIELD_NUMBER: _ClassVar[int]
     complete_message: _message_pb2.Message
-    agent_metadata: _agent_pb2.AgentMetadata
-    def __init__(self, chunk: _Optional[str] = ..., complete_message: _Optional[_Union[_message_pb2.Message, _Mapping]] = ..., agent_metadata: _Optional[_Union[_agent_pb2.AgentMetadata, _Mapping]] = ...) -> None: ...
+    event: _agent_pb2.StreamEvent
+    def __init__(self, complete_message: _Optional[_Union[_message_pb2.Message, _Mapping]] = ..., event: _Optional[_Union[_agent_pb2.StreamEvent, _Mapping]] = ...) -> None: ...
 
 class ListMessagesRequest(_message.Message):
     __slots__ = ("dialog_id", "page_size", "page_token")

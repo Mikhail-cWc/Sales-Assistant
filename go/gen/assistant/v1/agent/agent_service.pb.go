@@ -99,13 +99,8 @@ func (x *GenerateAnswerRequest) GetSessionId() string {
 }
 
 type GenerateAnswerResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Types that are valid to be assigned to Response:
-	//
-	//	*GenerateAnswerResponse_Chunk
-	//	*GenerateAnswerResponse_CompleteAnswer
-	//	*GenerateAnswerResponse_Metadata
-	Response      isGenerateAnswerResponse_Response `protobuf_oneof:"response"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Event         *StreamEvent           `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -140,61 +135,12 @@ func (*GenerateAnswerResponse) Descriptor() ([]byte, []int) {
 	return file_assistant_v1_agent_agent_service_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *GenerateAnswerResponse) GetResponse() isGenerateAnswerResponse_Response {
+func (x *GenerateAnswerResponse) GetEvent() *StreamEvent {
 	if x != nil {
-		return x.Response
+		return x.Event
 	}
 	return nil
 }
-
-func (x *GenerateAnswerResponse) GetChunk() string {
-	if x != nil {
-		if x, ok := x.Response.(*GenerateAnswerResponse_Chunk); ok {
-			return x.Chunk
-		}
-	}
-	return ""
-}
-
-func (x *GenerateAnswerResponse) GetCompleteAnswer() string {
-	if x != nil {
-		if x, ok := x.Response.(*GenerateAnswerResponse_CompleteAnswer); ok {
-			return x.CompleteAnswer
-		}
-	}
-	return ""
-}
-
-func (x *GenerateAnswerResponse) GetMetadata() *AgentMetadata {
-	if x != nil {
-		if x, ok := x.Response.(*GenerateAnswerResponse_Metadata); ok {
-			return x.Metadata
-		}
-	}
-	return nil
-}
-
-type isGenerateAnswerResponse_Response interface {
-	isGenerateAnswerResponse_Response()
-}
-
-type GenerateAnswerResponse_Chunk struct {
-	Chunk string `protobuf:"bytes,1,opt,name=chunk,proto3,oneof"`
-}
-
-type GenerateAnswerResponse_CompleteAnswer struct {
-	CompleteAnswer string `protobuf:"bytes,2,opt,name=complete_answer,json=completeAnswer,proto3,oneof"`
-}
-
-type GenerateAnswerResponse_Metadata struct {
-	Metadata *AgentMetadata `protobuf:"bytes,3,opt,name=metadata,proto3,oneof"`
-}
-
-func (*GenerateAnswerResponse_Chunk) isGenerateAnswerResponse_Response() {}
-
-func (*GenerateAnswerResponse_CompleteAnswer) isGenerateAnswerResponse_Response() {}
-
-func (*GenerateAnswerResponse_Metadata) isGenerateAnswerResponse_Response() {}
 
 var File_assistant_v1_agent_agent_service_proto protoreflect.FileDescriptor
 
@@ -207,13 +153,9 @@ const file_assistant_v1_agent_agent_service_proto_rawDesc = "" +
 	"\x05top_k\x18\x03 \x01(\x03R\x04topK\x12\x17\n" +
 	"\auser_id\x18\x04 \x01(\tR\x06userId\x12\x1d\n" +
 	"\n" +
-	"session_id\x18\x05 \x01(\tR\tsessionId\"\xa8\x01\n" +
-	"\x16GenerateAnswerResponse\x12\x16\n" +
-	"\x05chunk\x18\x01 \x01(\tH\x00R\x05chunk\x12)\n" +
-	"\x0fcomplete_answer\x18\x02 \x01(\tH\x00R\x0ecompleteAnswer\x12?\n" +
-	"\bmetadata\x18\x03 \x01(\v2!.assistant.v1.agent.AgentMetadataH\x00R\bmetadataB\n" +
-	"\n" +
-	"\bresponse2y\n" +
+	"session_id\x18\x05 \x01(\tR\tsessionId\"O\n" +
+	"\x16GenerateAnswerResponse\x125\n" +
+	"\x05event\x18\x01 \x01(\v2\x1f.assistant.v1.agent.StreamEventR\x05event2y\n" +
 	"\fAgentService\x12i\n" +
 	"\x0eGenerateAnswer\x12).assistant.v1.agent.GenerateAnswerRequest\x1a*.assistant.v1.agent.GenerateAnswerResponse0\x01BHZFgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent;agentb\x06proto3"
 
@@ -234,11 +176,11 @@ var file_assistant_v1_agent_agent_service_proto_goTypes = []any{
 	(*GenerateAnswerRequest)(nil),  // 0: assistant.v1.agent.GenerateAnswerRequest
 	(*GenerateAnswerResponse)(nil), // 1: assistant.v1.agent.GenerateAnswerResponse
 	(*message.Message)(nil),        // 2: assistant.v1.message.Message
-	(*AgentMetadata)(nil),          // 3: assistant.v1.agent.AgentMetadata
+	(*StreamEvent)(nil),            // 3: assistant.v1.agent.StreamEvent
 }
 var file_assistant_v1_agent_agent_service_proto_depIdxs = []int32{
 	2, // 0: assistant.v1.agent.GenerateAnswerRequest.context:type_name -> assistant.v1.message.Message
-	3, // 1: assistant.v1.agent.GenerateAnswerResponse.metadata:type_name -> assistant.v1.agent.AgentMetadata
+	3, // 1: assistant.v1.agent.GenerateAnswerResponse.event:type_name -> assistant.v1.agent.StreamEvent
 	0, // 2: assistant.v1.agent.AgentService.GenerateAnswer:input_type -> assistant.v1.agent.GenerateAnswerRequest
 	1, // 3: assistant.v1.agent.AgentService.GenerateAnswer:output_type -> assistant.v1.agent.GenerateAnswerResponse
 	3, // [3:4] is the sub-list for method output_type
@@ -254,11 +196,6 @@ func file_assistant_v1_agent_agent_service_proto_init() {
 		return
 	}
 	file_assistant_v1_agent_agent_proto_init()
-	file_assistant_v1_agent_agent_service_proto_msgTypes[1].OneofWrappers = []any{
-		(*GenerateAnswerResponse_Chunk)(nil),
-		(*GenerateAnswerResponse_CompleteAnswer)(nil),
-		(*GenerateAnswerResponse_Metadata)(nil),
-	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
