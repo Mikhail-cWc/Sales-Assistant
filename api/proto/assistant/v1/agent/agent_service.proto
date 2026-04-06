@@ -21,9 +21,5 @@ message GenerateAnswerRequest {
 }
 
 message GenerateAnswerResponse {
-  oneof response {
-    string chunk = 1;
-    string complete_answer = 2;
-    AgentMetadata metadata = 3;
-  }
+  StreamEvent event = 1;
 }
