@@ -4,6 +4,7 @@ import grpc
 
 from assistant.v1.chat import chat_pb2 as assistant_dot_v1_dot_chat_dot_chat__pb2
 from assistant.v1.chat import chat_service_pb2 as assistant_dot_v1_dot_chat_dot_chat__service__pb2
+from assistant.v1.message import message_pb2 as assistant_dot_v1_dot_message_dot_message__pb2
 from google.protobuf import empty_pb2 as google_dot_protobuf_dot_empty__pb2
 
 
@@ -40,6 +41,11 @@ class ChatServiceStub(object):
                 '/assistant.v1.chat.ChatService/ListMessages',
                 request_serializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.ListMessagesRequest.SerializeToString,
                 response_deserializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.ListMessagesResponse.FromString,
+                )
+        self.GetFirstMessage = channel.unary_unary(
+                '/assistant.v1.chat.ChatService/GetFirstMessage',
+                request_serializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetFirstMessageRequest.SerializeToString,
+                response_deserializer=assistant_dot_v1_dot_message_dot_message__pb2.Message.FromString,
                 )
 
 
@@ -81,6 +87,12 @@ class ChatServiceServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def GetFirstMessage(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_ChatServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -108,6 +120,11 @@ def add_ChatServiceServicer_to_server(servicer, server):
                     servicer.ListMessages,
                     request_deserializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.ListMessagesRequest.FromString,
                     response_serializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.ListMessagesResponse.SerializeToString,
+            ),
+            'GetFirstMessage': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetFirstMessage,
+                    request_deserializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetFirstMessageRequest.FromString,
+                    response_serializer=assistant_dot_v1_dot_message_dot_message__pb2.Message.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -201,5 +218,22 @@ class ChatService(object):
         return grpc.experimental.unary_unary(request, target, '/assistant.v1.chat.ChatService/ListMessages',
             assistant_dot_v1_dot_chat_dot_chat__service__pb2.ListMessagesRequest.SerializeToString,
             assistant_dot_v1_dot_chat_dot_chat__service__pb2.ListMessagesResponse.FromString,
+            options, channel_credentials,
+            insecure, call_credentials, compression, wait_for_ready, timeout, metadata)
+
+    @staticmethod
+    def GetFirstMessage(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(request, target, '/assistant.v1.chat.ChatService/GetFirstMessage',
+            assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetFirstMessageRequest.SerializeToString,
+            assistant_dot_v1_dot_message_dot_message__pb2.Message.FromString,
             options, channel_credentials,
             insecure, call_credentials, compression, wait_for_ready, timeout, metadata)

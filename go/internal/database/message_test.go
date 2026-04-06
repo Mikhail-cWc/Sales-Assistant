@@ -49,6 +49,10 @@ func TestMessageOperations(t *testing.T) {
 		testGetMessage(t, ctx, db)
 	})
 
+	t.Run("GetFirstMessage", func(t *testing.T) {
+		testGetFirstMessage(t, ctx, db)
+	})
+
 	t.Run("ListMessages", func(t *testing.T) {
 		testListMessages(t, ctx, db)
 	})
@@ -125,6 +129,57 @@ func testGetMessage(t *testing.T, ctx context.Context, db *DB) {
 
 	_, err = db.GetMessage(ctx, "non-existent-id")
 	require.ErrorIs(t, err, ErrNotFound, "Should return ErrNotFound")
+}
+
+func testGetFirstMessage(t *testing.T, ctx context.Context, db *DB) {
+	testUserID := "test-user-first"
+	dialog, err := db.CreateDialog(ctx, testUserID)
+	require.NoError(t, err)
+
+	t.Run("EmptyDialog", func(t *testing.T) {
+		_, err := db.GetFirstMessage(ctx, dialog.ID)
+		require.ErrorIs(t, err, ErrNotFound, "Should return ErrNotFound for empty dialog")
+	})
+
+	msg1, err := db.CreateMessage(ctx, dialog.ID, testUserID, "First message", UserMessageType)
+	require.NoError(t, err)
+
+	t.Run("SingleMessage", func(t *testing.T) {
+		first, err := db.GetFirstMessage(ctx, dialog.ID)
+		require.NoError(t, err, "GetFirstMessage should succeed")
+		require.Equal(t, msg1.ID, first.ID)
+		require.Equal(t, msg1.Content, first.Content)
+		require.Equal(t, msg1.MessageType, first.MessageType)
+	})
+
+	time.Sleep(10 * time.Millisecond)
+	_, err = db.CreateMessage(ctx, dialog.ID, testUserID, "Second message", AssistantMessageType)
+	require.NoError(t, err)
+
+	t.Run("MultipleMessages", func(t *testing.T) {
+		first, err := db.GetFirstMessage(ctx, dialog.ID)
+		require.NoError(t, err, "GetFirstMessage should succeed")
+		require.Equal(t, msg1.ID, first.ID)
+		require.Equal(t, msg1.Content, first.Content)
+		require.Equal(t, msg1.MessageType, first.MessageType)
+	})
+
+	time.Sleep(10 * time.Millisecond)
+	_, err = db.CreateMessage(ctx, dialog.ID, testUserID, "Third message", UserMessageType)
+	require.NoError(t, err)
+
+	t.Run("ThreeMessages", func(t *testing.T) {
+		first, err := db.GetFirstMessage(ctx, dialog.ID)
+		require.NoError(t, err, "GetFirstMessage should succeed")
+		require.Equal(t, msg1.ID, first.ID)
+		require.Equal(t, msg1.Content, first.Content)
+		require.Equal(t, msg1.MessageType, first.MessageType)
+	})
+
+	t.Run("NonExistentDialog", func(t *testing.T) {
+		_, err := db.GetFirstMessage(ctx, "non-existent-dialog")
+		require.ErrorIs(t, err, ErrNotFound, "Should return ErrNotFound for non-existent dialog")
+	})
 }
 
 func testListMessages(t *testing.T, ctx context.Context, db *DB) {

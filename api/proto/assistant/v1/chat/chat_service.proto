@@ -48,6 +48,12 @@ service ChatService {
       get: "/v1/chat/dialogs/{dialog_id}/messages"
     };
   }
+
+  rpc GetFirstMessage(GetFirstMessageRequest) returns (assistant.v1.message.Message) {
+    option (google.api.http) = {
+      get: "/v1/chat/dialogs/{dialog_id}/messages/first"
+    };
+  }
 }
 
 message ListDialogsRequest {
@@ -89,3 +95,6 @@ message ListMessagesResponse {
   string next_page_token = 2;
 }
 
+message GetFirstMessageRequest {
+  string dialog_id = 1;
+}
