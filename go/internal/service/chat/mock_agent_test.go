@@ -13,17 +13,32 @@ type MockAgentService struct {
 }
 
 func (m *MockAgentService) GenerateAnswer(req *agentpb.GenerateAnswerRequest, stream agentpb.AgentService_GenerateAnswerServer) error {
+	// Send a text chunk event
 	if err := stream.Send(&agentpb.GenerateAnswerResponse{
-		Response: &agentpb.GenerateAnswerResponse_Chunk{
-			Chunk: "Hello",
+		Event: &agentpb.StreamEvent{
+			Event: &agentpb.StreamEvent_TextChunk{
+				TextChunk: &agentpb.TextChunkEvent{
+					Content: "Hello",
+				},
+			},
 		},
 	}); err != nil {
 		return err
 	}
 
+	// Send a completion event with full text and metadata
 	if err := stream.Send(&agentpb.GenerateAnswerResponse{
-		Response: &agentpb.GenerateAnswerResponse_CompleteAnswer{
-			CompleteAnswer: "Hello",
+		Event: &agentpb.StreamEvent{
+			Event: &agentpb.StreamEvent_Completion{
+				Completion: &agentpb.CompletionEvent{
+					FullText: "Hello",
+					Metadata: &agentpb.AgentMetadata{
+						SourceUrls:     []string{"https://example.com"},
+						TotalToolCalls: 0,
+						LatencyMs:      100,
+					},
+				},
+			},
 		},
 	}); err != nil {
 		return err
