@@ -21,12 +21,13 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ChatService_CreateDialog_FullMethodName    = "/assistant.v1.chat.ChatService/CreateDialog"
-	ChatService_ListDialogs_FullMethodName     = "/assistant.v1.chat.ChatService/ListDialogs"
-	ChatService_DeleteDialog_FullMethodName    = "/assistant.v1.chat.ChatService/DeleteDialog"
-	ChatService_SendMessage_FullMethodName     = "/assistant.v1.chat.ChatService/SendMessage"
-	ChatService_ListMessages_FullMethodName    = "/assistant.v1.chat.ChatService/ListMessages"
-	ChatService_GetFirstMessage_FullMethodName = "/assistant.v1.chat.ChatService/GetFirstMessage"
+	ChatService_CreateDialog_FullMethodName     = "/assistant.v1.chat.ChatService/CreateDialog"
+	ChatService_ListDialogs_FullMethodName      = "/assistant.v1.chat.ChatService/ListDialogs"
+	ChatService_DeleteDialog_FullMethodName     = "/assistant.v1.chat.ChatService/DeleteDialog"
+	ChatService_SendMessage_FullMethodName      = "/assistant.v1.chat.ChatService/SendMessage"
+	ChatService_ListMessages_FullMethodName     = "/assistant.v1.chat.ChatService/ListMessages"
+	ChatService_GetFirstMessage_FullMethodName  = "/assistant.v1.chat.ChatService/GetFirstMessage"
+	ChatService_GetMessageEvents_FullMethodName = "/assistant.v1.chat.ChatService/GetMessageEvents"
 )
 
 // ChatServiceClient is the client API for ChatService service.
@@ -44,6 +45,8 @@ type ChatServiceClient interface {
 	// List messages for a dialog
 	ListMessages(ctx context.Context, in *ListMessagesRequest, opts ...grpc.CallOption) (*ListMessagesResponse, error)
 	GetFirstMessage(ctx context.Context, in *GetFirstMessageRequest, opts ...grpc.CallOption) (*message.Message, error)
+	// Get events for a specific message
+	GetMessageEvents(ctx context.Context, in *GetMessageEventsRequest, opts ...grpc.CallOption) (*GetMessageEventsResponse, error)
 }
 
 type chatServiceClient struct {
@@ -123,6 +126,16 @@ func (c *chatServiceClient) GetFirstMessage(ctx context.Context, in *GetFirstMes
 	return out, nil
 }
 
+func (c *chatServiceClient) GetMessageEvents(ctx context.Context, in *GetMessageEventsRequest, opts ...grpc.CallOption) (*GetMessageEventsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMessageEventsResponse)
+	err := c.cc.Invoke(ctx, ChatService_GetMessageEvents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ChatServiceServer is the server API for ChatService service.
 // All implementations must embed UnimplementedChatServiceServer
 // for forward compatibility.
@@ -138,6 +151,8 @@ type ChatServiceServer interface {
 	// List messages for a dialog
 	ListMessages(context.Context, *ListMessagesRequest) (*ListMessagesResponse, error)
 	GetFirstMessage(context.Context, *GetFirstMessageRequest) (*message.Message, error)
+	// Get events for a specific message
+	GetMessageEvents(context.Context, *GetMessageEventsRequest) (*GetMessageEventsResponse, error)
 	mustEmbedUnimplementedChatServiceServer()
 }
 
@@ -165,6 +180,9 @@ func (UnimplementedChatServiceServer) ListMessages(context.Context, *ListMessage
 }
 func (UnimplementedChatServiceServer) GetFirstMessage(context.Context, *GetFirstMessageRequest) (*message.Message, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetFirstMessage not implemented")
+}
+func (UnimplementedChatServiceServer) GetMessageEvents(context.Context, *GetMessageEventsRequest) (*GetMessageEventsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetMessageEvents not implemented")
 }
 func (UnimplementedChatServiceServer) mustEmbedUnimplementedChatServiceServer() {}
 func (UnimplementedChatServiceServer) testEmbeddedByValue()                     {}
@@ -288,6 +306,24 @@ func _ChatService_GetFirstMessage_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ChatService_GetMessageEvents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMessageEventsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChatServiceServer).GetMessageEvents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ChatService_GetMessageEvents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChatServiceServer).GetMessageEvents(ctx, req.(*GetMessageEventsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ChatService_ServiceDesc is the grpc.ServiceDesc for ChatService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -314,6 +350,10 @@ var ChatService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetFirstMessage",
 			Handler:    _ChatService_GetFirstMessage_Handler,
+		},
+		{
+			MethodName: "GetMessageEvents",
+			Handler:    _ChatService_GetMessageEvents_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

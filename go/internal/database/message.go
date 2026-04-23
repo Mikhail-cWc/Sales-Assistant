@@ -81,6 +81,20 @@ func (db *DB) CreateMessage(ctx context.Context, dialogID string, userID string,
 	return msg, nil
 }
 
+// UpdateMessage updates the content of an existing message
+func (db *DB) UpdateMessage(ctx context.Context, messageID string, content string) error {
+	query := `
+		UPDATE messages SET content = $1 WHERE id = $2
+	`
+
+	_, err := db.ExecContext(ctx, query, content, messageID)
+	if err != nil {
+		return fmt.Errorf("update message: %w", err)
+	}
+
+	return nil
+}
+
 func (db *DB) GetMessage(ctx context.Context, id string) (*Message, error) {
 	query := `
 		SELECT id, dialog_id, user_id, content, message_type, created_at

@@ -237,9 +237,8 @@ type SendMessageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Response:
 	//
-	//	*SendMessageResponse_Chunk
 	//	*SendMessageResponse_CompleteMessage
-	//	*SendMessageResponse_AgentMetadata
+	//	*SendMessageResponse_Event
 	Response      isSendMessageResponse_Response `protobuf_oneof:"response"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -282,15 +281,6 @@ func (x *SendMessageResponse) GetResponse() isSendMessageResponse_Response {
 	return nil
 }
 
-func (x *SendMessageResponse) GetChunk() string {
-	if x != nil {
-		if x, ok := x.Response.(*SendMessageResponse_Chunk); ok {
-			return x.Chunk
-		}
-	}
-	return ""
-}
-
 func (x *SendMessageResponse) GetCompleteMessage() *message.Message {
 	if x != nil {
 		if x, ok := x.Response.(*SendMessageResponse_CompleteMessage); ok {
@@ -300,10 +290,10 @@ func (x *SendMessageResponse) GetCompleteMessage() *message.Message {
 	return nil
 }
 
-func (x *SendMessageResponse) GetAgentMetadata() *agent.AgentMetadata {
+func (x *SendMessageResponse) GetEvent() *agent.StreamEvent {
 	if x != nil {
-		if x, ok := x.Response.(*SendMessageResponse_AgentMetadata); ok {
-			return x.AgentMetadata
+		if x, ok := x.Response.(*SendMessageResponse_Event); ok {
+			return x.Event
 		}
 	}
 	return nil
@@ -313,23 +303,17 @@ type isSendMessageResponse_Response interface {
 	isSendMessageResponse_Response()
 }
 
-type SendMessageResponse_Chunk struct {
-	Chunk string `protobuf:"bytes,1,opt,name=chunk,proto3,oneof"`
-}
-
 type SendMessageResponse_CompleteMessage struct {
 	CompleteMessage *message.Message `protobuf:"bytes,2,opt,name=complete_message,json=completeMessage,proto3,oneof"`
 }
 
-type SendMessageResponse_AgentMetadata struct {
-	AgentMetadata *agent.AgentMetadata `protobuf:"bytes,3,opt,name=agent_metadata,json=agentMetadata,proto3,oneof"`
+type SendMessageResponse_Event struct {
+	Event *agent.StreamEvent `protobuf:"bytes,4,opt,name=event,proto3,oneof"`
 }
-
-func (*SendMessageResponse_Chunk) isSendMessageResponse_Response() {}
 
 func (*SendMessageResponse_CompleteMessage) isSendMessageResponse_Response() {}
 
-func (*SendMessageResponse_AgentMetadata) isSendMessageResponse_Response() {}
+func (*SendMessageResponse_Event) isSendMessageResponse_Response() {}
 
 type ListMessagesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -487,6 +471,94 @@ func (x *GetFirstMessageRequest) GetDialogId() string {
 	return ""
 }
 
+type GetMessageEventsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MessageId     string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMessageEventsRequest) Reset() {
+	*x = GetMessageEventsRequest{}
+	mi := &file_assistant_v1_chat_chat_service_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMessageEventsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMessageEventsRequest) ProtoMessage() {}
+
+func (x *GetMessageEventsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1_chat_chat_service_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMessageEventsRequest.ProtoReflect.Descriptor instead.
+func (*GetMessageEventsRequest) Descriptor() ([]byte, []int) {
+	return file_assistant_v1_chat_chat_service_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetMessageEventsRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+type GetMessageEventsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Events        []*agent.StreamEvent   `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMessageEventsResponse) Reset() {
+	*x = GetMessageEventsResponse{}
+	mi := &file_assistant_v1_chat_chat_service_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMessageEventsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMessageEventsResponse) ProtoMessage() {}
+
+func (x *GetMessageEventsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1_chat_chat_service_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMessageEventsResponse.ProtoReflect.Descriptor instead.
+func (*GetMessageEventsResponse) Descriptor() ([]byte, []int) {
+	return file_assistant_v1_chat_chat_service_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetMessageEventsResponse) GetEvents() []*agent.StreamEvent {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
 var File_assistant_v1_chat_chat_service_proto protoreflect.FileDescriptor
 
 const file_assistant_v1_chat_chat_service_proto_rawDesc = "" +
@@ -504,13 +576,12 @@ const file_assistant_v1_chat_chat_service_proto_rawDesc = "" +
 	"\x12SendMessageRequest\x12\x1b\n" +
 	"\tdialog_id\x18\x01 \x01(\tR\bdialogId\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12D\n" +
-	"\fmessage_type\x18\x03 \x01(\x0e2!.assistant.v1.message.MessageTypeR\vmessageType\"\xd1\x01\n" +
-	"\x13SendMessageResponse\x12\x16\n" +
-	"\x05chunk\x18\x01 \x01(\tH\x00R\x05chunk\x12J\n" +
-	"\x10complete_message\x18\x02 \x01(\v2\x1d.assistant.v1.message.MessageH\x00R\x0fcompleteMessage\x12J\n" +
-	"\x0eagent_metadata\x18\x03 \x01(\v2!.assistant.v1.agent.AgentMetadataH\x00R\ragentMetadataB\n" +
+	"\fmessage_type\x18\x03 \x01(\x0e2!.assistant.v1.message.MessageTypeR\vmessageType\"\xc9\x01\n" +
+	"\x13SendMessageResponse\x12J\n" +
+	"\x10complete_message\x18\x02 \x01(\v2\x1d.assistant.v1.message.MessageH\x00R\x0fcompleteMessage\x127\n" +
+	"\x05event\x18\x04 \x01(\v2\x1f.assistant.v1.agent.StreamEventH\x00R\x05eventB\n" +
 	"\n" +
-	"\bresponse\"n\n" +
+	"\bresponseJ\x04\b\x01\x10\x02J\x04\b\x03\x10\x04R\x05chunkR\x0eagent_metadata\"n\n" +
 	"\x13ListMessagesRequest\x12\x1b\n" +
 	"\tdialog_id\x18\x01 \x01(\tR\bdialogId\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x03R\bpageSize\x12\x1d\n" +
@@ -520,14 +591,20 @@ const file_assistant_v1_chat_chat_service_proto_rawDesc = "" +
 	"\bmessages\x18\x01 \x03(\v2\x1d.assistant.v1.message.MessageR\bmessages\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"5\n" +
 	"\x16GetFirstMessageRequest\x12\x1b\n" +
-	"\tdialog_id\x18\x01 \x01(\tR\bdialogId2\x92\x06\n" +
+	"\tdialog_id\x18\x01 \x01(\tR\bdialogId\"8\n" +
+	"\x17GetMessageEventsRequest\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\"S\n" +
+	"\x18GetMessageEventsResponse\x127\n" +
+	"\x06events\x18\x01 \x03(\v2\x1f.assistant.v1.agent.StreamEventR\x06events2\xaf\a\n" +
 	"\vChatService\x12^\n" +
 	"\fCreateDialog\x12\x16.google.protobuf.Empty\x1a\x19.assistant.v1.chat.Dialog\"\x1b\x82\xd3\xe4\x93\x02\x15:\x01*\"\x10/v1/chat/dialogs\x12v\n" +
 	"\vListDialogs\x12%.assistant.v1.chat.ListDialogsRequest\x1a&.assistant.v1.chat.ListDialogsResponse\"\x18\x82\xd3\xe4\x93\x02\x12\x12\x10/v1/chat/dialogs\x12t\n" +
 	"\fDeleteDialog\x12&.assistant.v1.chat.DeleteDialogRequest\x1a\x16.google.protobuf.Empty\"$\x82\xd3\xe4\x93\x02\x1e*\x1c/v1/chat/dialogs/{dialog_id}\x12\x90\x01\n" +
 	"\vSendMessage\x12%.assistant.v1.chat.SendMessageRequest\x1a&.assistant.v1.chat.SendMessageResponse\"0\x82\xd3\xe4\x93\x02*:\x01*\"%/v1/chat/dialogs/{dialog_id}/messages0\x01\x12\x8e\x01\n" +
 	"\fListMessages\x12&.assistant.v1.chat.ListMessagesRequest\x1a'.assistant.v1.chat.ListMessagesResponse\"-\x82\xd3\xe4\x93\x02'\x12%/v1/chat/dialogs/{dialog_id}/messages\x12\x90\x01\n" +
-	"\x0fGetFirstMessage\x12).assistant.v1.chat.GetFirstMessageRequest\x1a\x1d.assistant.v1.message.Message\"3\x82\xd3\xe4\x93\x02-\x12+/v1/chat/dialogs/{dialog_id}/messages/firstBFZDgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/chat;chatb\x06proto3"
+	"\x0fGetFirstMessage\x12).assistant.v1.chat.GetFirstMessageRequest\x1a\x1d.assistant.v1.message.Message\"3\x82\xd3\xe4\x93\x02-\x12+/v1/chat/dialogs/{dialog_id}/messages/first\x12\x9a\x01\n" +
+	"\x10GetMessageEvents\x12*.assistant.v1.chat.GetMessageEventsRequest\x1a+.assistant.v1.chat.GetMessageEventsResponse\"-\x82\xd3\xe4\x93\x02'\x12%/v1/chat/messages/{message_id}/eventsBFZDgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/chat;chatb\x06proto3"
 
 var (
 	file_assistant_v1_chat_chat_service_proto_rawDescOnce sync.Once
@@ -541,45 +618,50 @@ func file_assistant_v1_chat_chat_service_proto_rawDescGZIP() []byte {
 	return file_assistant_v1_chat_chat_service_proto_rawDescData
 }
 
-var file_assistant_v1_chat_chat_service_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_assistant_v1_chat_chat_service_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_assistant_v1_chat_chat_service_proto_goTypes = []any{
-	(*ListDialogsRequest)(nil),     // 0: assistant.v1.chat.ListDialogsRequest
-	(*ListDialogsResponse)(nil),    // 1: assistant.v1.chat.ListDialogsResponse
-	(*DeleteDialogRequest)(nil),    // 2: assistant.v1.chat.DeleteDialogRequest
-	(*SendMessageRequest)(nil),     // 3: assistant.v1.chat.SendMessageRequest
-	(*SendMessageResponse)(nil),    // 4: assistant.v1.chat.SendMessageResponse
-	(*ListMessagesRequest)(nil),    // 5: assistant.v1.chat.ListMessagesRequest
-	(*ListMessagesResponse)(nil),   // 6: assistant.v1.chat.ListMessagesResponse
-	(*GetFirstMessageRequest)(nil), // 7: assistant.v1.chat.GetFirstMessageRequest
-	(*Dialog)(nil),                 // 8: assistant.v1.chat.Dialog
-	(message.MessageType)(0),       // 9: assistant.v1.message.MessageType
-	(*message.Message)(nil),        // 10: assistant.v1.message.Message
-	(*agent.AgentMetadata)(nil),    // 11: assistant.v1.agent.AgentMetadata
-	(*emptypb.Empty)(nil),          // 12: google.protobuf.Empty
+	(*ListDialogsRequest)(nil),       // 0: assistant.v1.chat.ListDialogsRequest
+	(*ListDialogsResponse)(nil),      // 1: assistant.v1.chat.ListDialogsResponse
+	(*DeleteDialogRequest)(nil),      // 2: assistant.v1.chat.DeleteDialogRequest
+	(*SendMessageRequest)(nil),       // 3: assistant.v1.chat.SendMessageRequest
+	(*SendMessageResponse)(nil),      // 4: assistant.v1.chat.SendMessageResponse
+	(*ListMessagesRequest)(nil),      // 5: assistant.v1.chat.ListMessagesRequest
+	(*ListMessagesResponse)(nil),     // 6: assistant.v1.chat.ListMessagesResponse
+	(*GetFirstMessageRequest)(nil),   // 7: assistant.v1.chat.GetFirstMessageRequest
+	(*GetMessageEventsRequest)(nil),  // 8: assistant.v1.chat.GetMessageEventsRequest
+	(*GetMessageEventsResponse)(nil), // 9: assistant.v1.chat.GetMessageEventsResponse
+	(*Dialog)(nil),                   // 10: assistant.v1.chat.Dialog
+	(message.MessageType)(0),         // 11: assistant.v1.message.MessageType
+	(*message.Message)(nil),          // 12: assistant.v1.message.Message
+	(*agent.StreamEvent)(nil),        // 13: assistant.v1.agent.StreamEvent
+	(*emptypb.Empty)(nil),            // 14: google.protobuf.Empty
 }
 var file_assistant_v1_chat_chat_service_proto_depIdxs = []int32{
-	8,  // 0: assistant.v1.chat.ListDialogsResponse.dialogs:type_name -> assistant.v1.chat.Dialog
-	9,  // 1: assistant.v1.chat.SendMessageRequest.message_type:type_name -> assistant.v1.message.MessageType
-	10, // 2: assistant.v1.chat.SendMessageResponse.complete_message:type_name -> assistant.v1.message.Message
-	11, // 3: assistant.v1.chat.SendMessageResponse.agent_metadata:type_name -> assistant.v1.agent.AgentMetadata
-	10, // 4: assistant.v1.chat.ListMessagesResponse.messages:type_name -> assistant.v1.message.Message
-	12, // 5: assistant.v1.chat.ChatService.CreateDialog:input_type -> google.protobuf.Empty
-	0,  // 6: assistant.v1.chat.ChatService.ListDialogs:input_type -> assistant.v1.chat.ListDialogsRequest
-	2,  // 7: assistant.v1.chat.ChatService.DeleteDialog:input_type -> assistant.v1.chat.DeleteDialogRequest
-	3,  // 8: assistant.v1.chat.ChatService.SendMessage:input_type -> assistant.v1.chat.SendMessageRequest
-	5,  // 9: assistant.v1.chat.ChatService.ListMessages:input_type -> assistant.v1.chat.ListMessagesRequest
-	7,  // 10: assistant.v1.chat.ChatService.GetFirstMessage:input_type -> assistant.v1.chat.GetFirstMessageRequest
-	8,  // 11: assistant.v1.chat.ChatService.CreateDialog:output_type -> assistant.v1.chat.Dialog
-	1,  // 12: assistant.v1.chat.ChatService.ListDialogs:output_type -> assistant.v1.chat.ListDialogsResponse
-	12, // 13: assistant.v1.chat.ChatService.DeleteDialog:output_type -> google.protobuf.Empty
-	4,  // 14: assistant.v1.chat.ChatService.SendMessage:output_type -> assistant.v1.chat.SendMessageResponse
-	6,  // 15: assistant.v1.chat.ChatService.ListMessages:output_type -> assistant.v1.chat.ListMessagesResponse
-	10, // 16: assistant.v1.chat.ChatService.GetFirstMessage:output_type -> assistant.v1.message.Message
-	11, // [11:17] is the sub-list for method output_type
-	5,  // [5:11] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	10, // 0: assistant.v1.chat.ListDialogsResponse.dialogs:type_name -> assistant.v1.chat.Dialog
+	11, // 1: assistant.v1.chat.SendMessageRequest.message_type:type_name -> assistant.v1.message.MessageType
+	12, // 2: assistant.v1.chat.SendMessageResponse.complete_message:type_name -> assistant.v1.message.Message
+	13, // 3: assistant.v1.chat.SendMessageResponse.event:type_name -> assistant.v1.agent.StreamEvent
+	12, // 4: assistant.v1.chat.ListMessagesResponse.messages:type_name -> assistant.v1.message.Message
+	13, // 5: assistant.v1.chat.GetMessageEventsResponse.events:type_name -> assistant.v1.agent.StreamEvent
+	14, // 6: assistant.v1.chat.ChatService.CreateDialog:input_type -> google.protobuf.Empty
+	0,  // 7: assistant.v1.chat.ChatService.ListDialogs:input_type -> assistant.v1.chat.ListDialogsRequest
+	2,  // 8: assistant.v1.chat.ChatService.DeleteDialog:input_type -> assistant.v1.chat.DeleteDialogRequest
+	3,  // 9: assistant.v1.chat.ChatService.SendMessage:input_type -> assistant.v1.chat.SendMessageRequest
+	5,  // 10: assistant.v1.chat.ChatService.ListMessages:input_type -> assistant.v1.chat.ListMessagesRequest
+	7,  // 11: assistant.v1.chat.ChatService.GetFirstMessage:input_type -> assistant.v1.chat.GetFirstMessageRequest
+	8,  // 12: assistant.v1.chat.ChatService.GetMessageEvents:input_type -> assistant.v1.chat.GetMessageEventsRequest
+	10, // 13: assistant.v1.chat.ChatService.CreateDialog:output_type -> assistant.v1.chat.Dialog
+	1,  // 14: assistant.v1.chat.ChatService.ListDialogs:output_type -> assistant.v1.chat.ListDialogsResponse
+	14, // 15: assistant.v1.chat.ChatService.DeleteDialog:output_type -> google.protobuf.Empty
+	4,  // 16: assistant.v1.chat.ChatService.SendMessage:output_type -> assistant.v1.chat.SendMessageResponse
+	6,  // 17: assistant.v1.chat.ChatService.ListMessages:output_type -> assistant.v1.chat.ListMessagesResponse
+	12, // 18: assistant.v1.chat.ChatService.GetFirstMessage:output_type -> assistant.v1.message.Message
+	9,  // 19: assistant.v1.chat.ChatService.GetMessageEvents:output_type -> assistant.v1.chat.GetMessageEventsResponse
+	13, // [13:20] is the sub-list for method output_type
+	6,  // [6:13] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_assistant_v1_chat_chat_service_proto_init() }
@@ -589,9 +671,8 @@ func file_assistant_v1_chat_chat_service_proto_init() {
 	}
 	file_assistant_v1_chat_chat_proto_init()
 	file_assistant_v1_chat_chat_service_proto_msgTypes[4].OneofWrappers = []any{
-		(*SendMessageResponse_Chunk)(nil),
 		(*SendMessageResponse_CompleteMessage)(nil),
-		(*SendMessageResponse_AgentMetadata)(nil),
+		(*SendMessageResponse_Event)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -599,7 +680,7 @@ func file_assistant_v1_chat_chat_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_assistant_v1_chat_chat_service_proto_rawDesc), len(file_assistant_v1_chat_chat_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
