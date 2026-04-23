@@ -2,13 +2,16 @@ package chat
 
 import (
 	"context"
+	"time"
 
 	"sales-assistant/internal/database"
 	"sales-assistant/internal/grpcutil"
+	"sales-assistant/internal/metrics"
 
 	"go.uber.org/zap"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -47,16 +50,35 @@ func NewService(db *database.DB, agentCfg grpcutil.GRPCConfig, logger *zap.Sugar
 }
 
 func (s *Service) CreateDialog(ctx context.Context, _ *emptypb.Empty) (*chat.Dialog, error) {
+	startTime := time.Now()
+	methodName := "CreateDialog"
+
+	defer func() {
+		duration := time.Since(startTime).Seconds()
+		metrics.RequestDuration.WithLabelValues(methodName).Observe(duration)
+	}()
+
 	userID, err := GetUserIDFromContext(ctx, s.auth)
 	if err != nil {
+		metrics.AuthAttemptsTotal.WithLabelValues("failed").Inc()
+		metrics.RequestsTotal.WithLabelValues(methodName, "unauthenticated").Inc()
+		metrics.ErrorsTotal.WithLabelValues(methodName, "authentication").Inc()
 		return nil, err
 	}
+
+	metrics.AuthAttemptsTotal.WithLabelValues("success").Inc()
 
 	dialog, err := s.db.CreateDialog(ctx, userID)
 	if err != nil {
 		s.logger.Errorw("failed to create dialog", "error", err)
+		metrics.RequestsTotal.WithLabelValues(methodName, "error").Inc()
+		metrics.ErrorsTotal.WithLabelValues(methodName, "database").Inc()
 		return nil, status.Errorf(codes.Internal, "internal error")
 	}
+
+	metrics.DialogsCreated.Inc()
+	metrics.ActiveDialogs.Inc()
+	metrics.RequestsTotal.WithLabelValues(methodName, "success").Inc()
 
 	return &chat.Dialog{
 		DialogId:  dialog.ID,
@@ -101,36 +123,73 @@ func (s *Service) ListDialogs(ctx context.Context, req *chat.ListDialogsRequest)
 }
 
 func (s *Service) DeleteDialog(ctx context.Context, req *chat.DeleteDialogRequest) (*emptypb.Empty, error) {
+	startTime := time.Now()
+	methodName := "DeleteDialog"
+
+	defer func() {
+		duration := time.Since(startTime).Seconds()
+		metrics.RequestDuration.WithLabelValues(methodName).Observe(duration)
+	}()
+
 	userID, err := GetUserIDFromContext(ctx, s.auth)
 	if err != nil {
+		metrics.AuthAttemptsTotal.WithLabelValues("failed").Inc()
+		metrics.RequestsTotal.WithLabelValues(methodName, "unauthenticated").Inc()
+		metrics.ErrorsTotal.WithLabelValues(methodName, "authentication").Inc()
 		return nil, err
 	}
+
+	metrics.AuthAttemptsTotal.WithLabelValues("success").Inc()
 
 	err = s.db.DeleteDialog(ctx, userID, req.GetDialogId())
 	if err != nil {
 		s.logger.Errorw("failed to delete dialog", "error", err)
+		metrics.RequestsTotal.WithLabelValues(methodName, "error").Inc()
+		metrics.ErrorsTotal.WithLabelValues(methodName, "database").Inc()
 		return nil, status.Errorf(codes.Internal, "internal error")
 	}
+
+	metrics.DialogsDeleted.Inc()
+	metrics.ActiveDialogs.Dec()
+	metrics.RequestsTotal.WithLabelValues(methodName, "success").Inc()
 
 	return &emptypb.Empty{}, nil
 }
 
 func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatService_SendMessageServer) error {
+	startTime := time.Now()
+	methodName := "SendMessage"
+
+	defer func() {
+		duration := time.Since(startTime).Seconds()
+		metrics.RequestDuration.WithLabelValues(methodName).Observe(duration)
+	}()
+
 	userID, err := GetUserIDFromContext(stream.Context(), s.auth)
 	if err != nil {
+		metrics.AuthAttemptsTotal.WithLabelValues("failed").Inc()
+		metrics.RequestsTotal.WithLabelValues(methodName, "unauthenticated").Inc()
+		metrics.ErrorsTotal.WithLabelValues(methodName, "authentication").Inc()
 		return err
 	}
 
+	metrics.AuthAttemptsTotal.WithLabelValues("success").Inc()
+
 	var messageType string
+	var messageTypeLabel string
 	switch req.GetMessageType() {
 	case message.MessageType_MESSAGE_TYPE_USER:
 		messageType = database.UserMessageType
+		messageTypeLabel = "user"
 	case message.MessageType_MESSAGE_TYPE_ASSISTANT:
 		messageType = database.AssistantMessageType
+		messageTypeLabel = "assistant"
 	default:
 		messageType = database.UserMessageType
+		messageTypeLabel = "user"
 	}
 
+	messageStartTime := time.Now()
 	userMessage, err := s.db.CreateMessage(
 		stream.Context(),
 		req.GetDialogId(),
@@ -140,8 +199,12 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 	)
 	if err != nil {
 		s.logger.Errorw("failed to create user message", "error", err)
+		metrics.RequestsTotal.WithLabelValues(methodName, "error").Inc()
+		metrics.ErrorsTotal.WithLabelValues(methodName, "database").Inc()
 		return status.Errorf(codes.Internal, "internal error")
 	}
+	metrics.MessageProcessingDuration.WithLabelValues(messageTypeLabel).Observe(time.Since(messageStartTime).Seconds())
+	metrics.MessagesSent.WithLabelValues(messageTypeLabel).Inc()
 
 	protoUserMessage := &message.Message{
 		MessageId:   userMessage.ID,
@@ -197,9 +260,13 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		})
 	}
 
+	agentStartTime := time.Now()
 	conn, err := grpcutil.NewGRPCConnection(s.agent)
 	if err != nil {
 		s.logger.Errorw("failed to connect to agent service", "error", err)
+		metrics.AgentRequestsTotal.WithLabelValues("GenerateAnswer", "connection_error").Inc()
+		metrics.RequestsTotal.WithLabelValues(methodName, "error").Inc()
+		metrics.ErrorsTotal.WithLabelValues(methodName, "agent_connection").Inc()
 		return status.Errorf(codes.Internal, "internal error")
 	}
 	defer conn.Close()
@@ -217,59 +284,81 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 	agentStream, err := agentClient.GenerateAnswer(stream.Context(), agentReq)
 	if err != nil {
 		s.logger.Errorw("failed to call agent service", "error", err)
+		metrics.AgentRequestsTotal.WithLabelValues("GenerateAnswer", "error").Inc()
+		metrics.AgentRequestDuration.WithLabelValues("GenerateAnswer").Observe(time.Since(agentStartTime).Seconds())
+		metrics.RequestsTotal.WithLabelValues(methodName, "error").Inc()
+		metrics.ErrorsTotal.WithLabelValues(methodName, "agent_call").Inc()
 		return status.Errorf(codes.Internal, "internal error")
 	}
+	metrics.AgentRequestsTotal.WithLabelValues("GenerateAnswer", "success").Inc()
+
+	// Create assistant message upfront with empty content to have message ID for events
+	assistantMessageStartTime := time.Now()
+	assistantMessage, err := s.db.CreateMessage(
+		stream.Context(),
+		req.GetDialogId(),
+		userID,
+		"", // Empty content initially
+		database.AssistantMessageType,
+	)
+	if err != nil {
+		s.logger.Errorw("failed to create assistant message", "error", err)
+		metrics.RequestsTotal.WithLabelValues(methodName, "error").Inc()
+		metrics.ErrorsTotal.WithLabelValues(methodName, "database").Inc()
+		return status.Errorf(codes.Internal, "internal error")
+	}
+	metrics.MessageProcessingDuration.WithLabelValues("assistant").Observe(time.Since(assistantMessageStartTime).Seconds())
+	metrics.MessagesSent.WithLabelValues("assistant").Inc()
 
 	var assistantContent string
 	var sourceUrls []string
+
 	for {
 		agentResp, err := agentStream.Recv()
 		if err != nil {
 			break
 		}
 
-		switch resp := agentResp.GetResponse().(type) {
-		case *agentpb.GenerateAnswerResponse_Chunk:
-			if err := stream.Send(&chat.SendMessageResponse{
-				Response: &chat.SendMessageResponse_Chunk{
-					Chunk: resp.Chunk,
-				},
-			}); err != nil {
-				return err
-			}
-			assistantContent += resp.Chunk
-		case *agentpb.GenerateAnswerResponse_CompleteAnswer:
-			assistantContent = resp.CompleteAnswer
-		case *agentpb.GenerateAnswerResponse_Metadata:
-			if resp.Metadata != nil {
-				sourceUrls = resp.Metadata.GetSourceUrls()
-			}
-			if err := stream.Send(&chat.SendMessageResponse{
-				Response: &chat.SendMessageResponse_AgentMetadata{
-					AgentMetadata: resp.Metadata,
-				},
-			}); err != nil {
-				return err
+		event := agentResp.GetEvent()
+		if event == nil {
+			continue
+		}
+
+		if err := s.saveEventToDatabase(stream.Context(), assistantMessage.ID, event); err != nil {
+			s.logger.Warnw("failed to save event to database", "error", err)
+		}
+
+		// Forward the event to the client
+		if err := stream.Send(&chat.SendMessageResponse{
+			Response: &chat.SendMessageResponse_Event{
+				Event: event,
+			},
+		}); err != nil {
+			return err
+		}
+
+		// Extract content and metadata from specific event types
+		switch e := event.GetEvent().(type) {
+		case *agentpb.StreamEvent_TextChunk:
+			assistantContent += e.TextChunk.GetContent()
+		case *agentpb.StreamEvent_Completion:
+			assistantContent = e.Completion.GetFullText()
+			if e.Completion.GetMetadata() != nil {
+				sourceUrls = e.Completion.GetMetadata().GetSourceUrls()
 			}
 		}
 	}
 
-	assistantMessage, err := s.db.CreateMessage(
-		stream.Context(),
-		req.GetDialogId(),
-		userID,
-		assistantContent,
-		database.AssistantMessageType,
-	)
-	if err != nil {
-		s.logger.Errorw("failed to create assistant message", "error", err)
+	// Update the assistant message with the final content
+	if err := s.db.UpdateMessage(stream.Context(), assistantMessage.ID, assistantContent); err != nil {
+		s.logger.Errorw("failed to update assistant message", "error", err)
 		return status.Errorf(codes.Internal, "internal error")
 	}
 
 	protoAssistantMessage := &message.Message{
 		MessageId:   assistantMessage.ID,
 		DialogId:    assistantMessage.DialogID,
-		Content:     assistantMessage.Content,
+		Content:     assistantContent,
 		MessageType: message.MessageType_MESSAGE_TYPE_ASSISTANT,
 		CreatedAt:   timestamppb.New(assistantMessage.CreatedAt),
 		SourceUrls:  sourceUrls,
@@ -283,10 +372,45 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 		return err
 	}
 
+	metrics.AgentRequestDuration.WithLabelValues("GenerateAnswer").Observe(time.Since(agentStartTime).Seconds())
+	metrics.RequestsTotal.WithLabelValues(methodName, "success").Inc()
 	return nil
 }
 
+// saveEventToDatabase saves an event from the agent service to the database
+func (s *Service) saveEventToDatabase(ctx context.Context, messageID string, event *agentpb.StreamEvent) error {
+	var eventType string
+
+	switch event.GetEvent().(type) {
+	case *agentpb.StreamEvent_TextChunk:
+		eventType = database.EventTypeTextChunk
+	case *agentpb.StreamEvent_ToolStart:
+		eventType = database.EventTypeToolStart
+	case *agentpb.StreamEvent_ToolEnd:
+		eventType = database.EventTypeToolEnd
+	case *agentpb.StreamEvent_Thinking:
+		eventType = database.EventTypeThinking
+	case *agentpb.StreamEvent_Error:
+		eventType = database.EventTypeError
+	case *agentpb.StreamEvent_Completion:
+		eventType = database.EventTypeCompletion
+	default:
+		return nil // Skip unknown event types
+	}
+
+	_, err := s.db.CreateEvent(ctx, messageID, eventType, event)
+	return err
+}
+
 func (s *Service) ListMessages(ctx context.Context, req *chat.ListMessagesRequest) (*chat.ListMessagesResponse, error) {
+	startTime := time.Now()
+	methodName := "ListMessages"
+
+	defer func() {
+		duration := time.Since(startTime).Seconds()
+		metrics.RequestDuration.WithLabelValues(methodName).Observe(duration)
+	}()
+
 	pageSize := int(req.GetPageSize())
 	if pageSize <= 0 {
 		pageSize = defaultPageSize
@@ -298,6 +422,8 @@ func (s *Service) ListMessages(ctx context.Context, req *chat.ListMessagesReques
 	messages, nextPageToken, err := s.db.ListMessages(ctx, req.GetDialogId(), pageSize, req.GetPageToken())
 	if err != nil {
 		s.logger.Errorw("failed to list messages", "error", err)
+		metrics.RequestsTotal.WithLabelValues(methodName, "error").Inc()
+		metrics.ErrorsTotal.WithLabelValues(methodName, "database").Inc()
 		return nil, status.Errorf(codes.Internal, "internal error")
 	}
 
@@ -323,16 +449,61 @@ func (s *Service) ListMessages(ctx context.Context, req *chat.ListMessagesReques
 		})
 	}
 
+	metrics.RequestsTotal.WithLabelValues(methodName, "success").Inc()
 	return &chat.ListMessagesResponse{
 		Messages:      protoMessages,
 		NextPageToken: nextPageToken,
 	}, nil
 }
 
+func (s *Service) GetMessageEvents(ctx context.Context, req *chat.GetMessageEventsRequest) (*chat.GetMessageEventsResponse, error) {
+	startTime := time.Now()
+	methodName := "GetMessageEvents"
+
+	defer func() {
+		duration := time.Since(startTime).Seconds()
+		metrics.RequestDuration.WithLabelValues(methodName).Observe(duration)
+	}()
+
+	events, err := s.db.GetEventsByMessage(ctx, req.GetMessageId())
+	if err != nil {
+		s.logger.Errorw("failed to get events for message", "error", err)
+		metrics.RequestsTotal.WithLabelValues(methodName, "error").Inc()
+		metrics.ErrorsTotal.WithLabelValues(methodName, "database").Inc()
+		return nil, status.Errorf(codes.Internal, "internal error")
+	}
+
+	protoEvents := make([]*agentpb.StreamEvent, 0, len(events))
+	for _, dbEvent := range events {
+		// Unmarshal the event data from JSONB
+		var event agentpb.StreamEvent
+		if err := proto.Unmarshal(dbEvent.EventData, &event); err != nil {
+			s.logger.Warnw("failed to unmarshal event data", "error", err, "event_id", dbEvent.ID)
+			continue
+		}
+		protoEvents = append(protoEvents, &event)
+	}
+
+	metrics.RequestsTotal.WithLabelValues(methodName, "success").Inc()
+	return &chat.GetMessageEventsResponse{
+		Events: protoEvents,
+	}, nil
+}
+
 func (s *Service) GetFirstMessage(ctx context.Context, req *chat.GetFirstMessageRequest) (*message.Message, error) {
+	startTime := time.Now()
+	methodName := "GetFirstMessage"
+
+	defer func() {
+		duration := time.Since(startTime).Seconds()
+		metrics.RequestDuration.WithLabelValues(methodName).Observe(duration)
+	}()
+
 	msg, err := s.db.GetFirstMessage(ctx, req.GetDialogId())
 	if err != nil {
 		s.logger.Errorw("failed to get first message", "error", err)
+		metrics.RequestsTotal.WithLabelValues(methodName, "error").Inc()
+		metrics.ErrorsTotal.WithLabelValues(methodName, "database").Inc()
 		return nil, status.Errorf(codes.Internal, "internal error")
 	}
 
@@ -346,6 +517,7 @@ func (s *Service) GetFirstMessage(ctx context.Context, req *chat.GetFirstMessage
 		messageType = message.MessageType_MESSAGE_TYPE_UNSPECIFIED
 	}
 
+	metrics.RequestsTotal.WithLabelValues(methodName, "success").Inc()
 	return &message.Message{
 		MessageId:   msg.ID,
 		DialogId:    msg.DialogID,

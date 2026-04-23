@@ -6,7 +6,8 @@ from google.api import annotations_pb2 as _annotations_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
-from typing import ClassVar as _ClassVar, Iterable as _Iterable, Mapping as _Mapping, Optional as _Optional, Union as _Union
+from collections.abc import Iterable as _Iterable, Mapping as _Mapping
+from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
@@ -43,14 +44,12 @@ class SendMessageRequest(_message.Message):
     def __init__(self, dialog_id: _Optional[str] = ..., content: _Optional[str] = ..., message_type: _Optional[_Union[_message_pb2.MessageType, str]] = ...) -> None: ...
 
 class SendMessageResponse(_message.Message):
-    __slots__ = ("chunk", "complete_message", "agent_metadata")
-    CHUNK_FIELD_NUMBER: _ClassVar[int]
+    __slots__ = ("complete_message", "event")
     COMPLETE_MESSAGE_FIELD_NUMBER: _ClassVar[int]
-    AGENT_METADATA_FIELD_NUMBER: _ClassVar[int]
-    chunk: str
+    EVENT_FIELD_NUMBER: _ClassVar[int]
     complete_message: _message_pb2.Message
-    agent_metadata: _agent_pb2.AgentMetadata
-    def __init__(self, chunk: _Optional[str] = ..., complete_message: _Optional[_Union[_message_pb2.Message, _Mapping]] = ..., agent_metadata: _Optional[_Union[_agent_pb2.AgentMetadata, _Mapping]] = ...) -> None: ...
+    event: _agent_pb2.StreamEvent
+    def __init__(self, complete_message: _Optional[_Union[_message_pb2.Message, _Mapping]] = ..., event: _Optional[_Union[_agent_pb2.StreamEvent, _Mapping]] = ...) -> None: ...
 
 class ListMessagesRequest(_message.Message):
     __slots__ = ("dialog_id", "page_size", "page_token")
@@ -75,3 +74,15 @@ class GetFirstMessageRequest(_message.Message):
     DIALOG_ID_FIELD_NUMBER: _ClassVar[int]
     dialog_id: str
     def __init__(self, dialog_id: _Optional[str] = ...) -> None: ...
+
+class GetMessageEventsRequest(_message.Message):
+    __slots__ = ("message_id",)
+    MESSAGE_ID_FIELD_NUMBER: _ClassVar[int]
+    message_id: str
+    def __init__(self, message_id: _Optional[str] = ...) -> None: ...
+
+class GetMessageEventsResponse(_message.Message):
+    __slots__ = ("events",)
+    EVENTS_FIELD_NUMBER: _ClassVar[int]
+    events: _containers.RepeatedCompositeFieldContainer[_agent_pb2.StreamEvent]
+    def __init__(self, events: _Optional[_Iterable[_Union[_agent_pb2.StreamEvent, _Mapping]]] = ...) -> None: ...
