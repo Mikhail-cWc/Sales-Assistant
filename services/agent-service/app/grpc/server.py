@@ -8,6 +8,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from api.gen.py.assistant.v1.agent import agent_service_pb2_grpc
 
 from ..agent.graph import create_sales_assistant_agent
+from ..agent.security import SecurityGuard
 from ..agent.tools.analytics import create_analytics_tool
 from ..agent.tools.product_search import create_product_search_tool
 from ..agent.tools.rag_search import create_rag_search_tool
@@ -102,11 +103,29 @@ async def create_grpc_server(config: Config) -> grpc.aio.Server:
     else:
         logger.info("WB integration disabled by configuration")
 
+    security_guard = None
+    classifier_llm = None
+    if config.security.enabled:
+        security_guard = SecurityGuard(config.security)
+        classifier_llm = ChatOpenRouter(
+            model=config.security.classifier_model,
+            api_key=config.security.classifier_api_key,
+            base_url=config.security.classifier_base_url,
+            timeout=config.security.classifier_timeout,
+            max_retries=2,
+            streaming=False,
+        )
+        logger.info(
+            "Security classifier LLM initialized (model=%s)",
+            config.security.classifier_model,
+        )
+
     agent = create_sales_assistant_agent(
         llm,
         tools,
         SYSTEM_PROMPT,
         checkpointer=graph_checkpointer,
+        classifier_llm=classifier_llm,
     )
 
     langfuse_handler = None
@@ -120,6 +139,7 @@ async def create_grpc_server(config: Config) -> grpc.aio.Server:
         agent,
         langfuse_handler,
         wb_api_token=config.wb_integration.api_token if config.wb_integration.enabled else "",
+        security_guard=security_guard,
     )
     agent_service_pb2_grpc.add_AgentServiceServicer_to_server(agent_service, server)
     setattr(server, "_wb_service_factory", wb_service_factory)

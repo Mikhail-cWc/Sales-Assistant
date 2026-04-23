@@ -84,6 +84,18 @@ class WBCacheTTLConfig:
 
 
 @dataclass
+class SecurityConfig:
+    """Конфигурация Security Guard."""
+
+    enabled: bool
+    patterns_path: str
+    classifier_model: str
+    classifier_api_key: str
+    classifier_base_url: str
+    classifier_timeout: int
+
+
+@dataclass
 class WBIntegrationConfig:
     """Единая конфигурация WB integration layer."""
 
@@ -110,6 +122,7 @@ class Config:
     grpc: GRPCConfig
     langfuse: LangfuseConfig
     wb_integration: WBIntegrationConfig
+    security: SecurityConfig
 
     @classmethod
     def _load_yaml_config(cls) -> dict[str, Any]:
@@ -184,6 +197,7 @@ class Config:
         """
         yaml_config = cls._load_yaml_config()
 
+        security_config = yaml_config["security"]
         llm_config = yaml_config["llm"]
         embeddings_config = yaml_config["embeddings"]
         qdrant_config = yaml_config["qdrant"]
@@ -268,5 +282,13 @@ class Config:
                 source_mode=cls._resolve_value(
                     wb_integration_config["source_mode"], str
                 ),
+            ),
+            security=SecurityConfig(
+                enabled=cls._resolve_value(security_config["enabled"], bool),
+                patterns_path=cls._resolve_value(security_config["patterns_path"], str),
+                classifier_model=cls._resolve_value(security_config["classifier_model"], str),
+                classifier_api_key=cls._resolve_value(security_config["classifier_api_key"], str),
+                classifier_base_url=cls._resolve_value(security_config["classifier_base_url"], str),
+                classifier_timeout=cls._resolve_value(security_config["classifier_timeout"], int),
             ),
         )

@@ -14,6 +14,7 @@ from api.gen.py.assistant.v1.agent import (
     agent_service_pb2_grpc,
 )
 
+from ..agent.security import SecurityGuard
 from ..integrations.wb import bind_wb_user_context, build_wb_user_context
 from ..models.message import MessageRole
 from .converters import build_source_reference, proto_to_message, tool_name_to_proto
@@ -30,10 +31,12 @@ class AgentServiceServicer(agent_service_pb2_grpc.AgentServiceServicer):
         agent,
         langfuse_handler: Optional[LangfuseCallbackHandler] = None,
         wb_api_token: str = "",
+        security_guard: Optional[SecurityGuard] = None,
     ):
         self.agent = agent
         self.langfuse_handler = langfuse_handler
         self._wb_api_token = wb_api_token
+        self._security_guard = security_guard
         logger.info("AgentServiceServicer initialized with LangGraph agent")
 
     async def _stream_agent_events(
@@ -127,6 +130,7 @@ class AgentServiceServicer(agent_service_pb2_grpc.AgentServiceServicer):
             )
         )
 
+
     async def GenerateAnswer(
         self,
         request: agent_service_pb2.GenerateAnswerRequest,
@@ -144,6 +148,24 @@ class AgentServiceServicer(agent_service_pb2_grpc.AgentServiceServicer):
                 f"Received GenerateAnswer request: query='{request.query[:50]}...', "
                 f"context_size={len(request.context)}"
             )
+
+            if self._security_guard is not None:
+                sec = self._security_guard.check_input(request.query)
+                if sec.action == "block":
+                    logger.warning(
+                        "SecurityGuard: input blocked [layer=%s reason=%s]",
+                        sec.layer,
+                        sec.reason,
+                    )
+                    yield agent_service_pb2.GenerateAnswerResponse(
+                        event=agent_pb2.StreamEvent(
+                            error=agent_pb2.ErrorEvent(
+                                code="SECURITY_BLOCKED",
+                                message="Извините, я не могу ответить на этот вопрос.",
+                            )
+                        )
+                    )
+                    return
 
             config = self._build_run_config(request)
             logger.info("Building agent messages...")
