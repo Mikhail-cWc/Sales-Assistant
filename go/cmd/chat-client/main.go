@@ -7,23 +7,33 @@ import (
 	"log"
 	"os"
 	"strings"
-	"time"
 
 	agentpb "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent"
 	"github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/chat"
 	"github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/message"
+	"github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/user"
 	"github.com/google/uuid"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 func main() {
-	conn, err := grpc.Dial("localhost:50051", grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.Dial("localhost:60051", grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		log.Fatalf("Failed to connect to chat service: %v", err)
 	}
 	defer conn.Close()
+
+	// Authenticate user
+	token, err := authenticateUser(conn)
+	if err != nil {
+		log.Fatalf("Authentication failed: %v", err)
+	}
+
+	// Create context with authorization
+	authCtx := contextWithToken(context.Background(), token)
 
 	client := chat.NewChatServiceClient(conn)
 
@@ -33,10 +43,11 @@ func main() {
 	fmt.Println("  /switch <dialog_id> - Switch to a different dialog")
 	fmt.Println("  /delete <dialog_id> - Delete a dialog")
 	fmt.Println("  /messages - List messages in current dialog")
+	fmt.Println("  /events <message_id> - Show events for a specific message")
 	fmt.Println("  /quit - Exit the client")
 	fmt.Println()
 
-	dialog, err := client.CreateDialog(context.Background(), &emptypb.Empty{})
+	dialog, err := client.CreateDialog(authCtx, &emptypb.Empty{})
 	if err != nil {
 		log.Fatalf("Failed to create initial dialog: %v", err)
 	}
@@ -60,7 +71,7 @@ func main() {
 		if strings.HasPrefix(input, "/") {
 			switch {
 			case input == "/new":
-				dialog, err := client.CreateDialog(context.Background(), &emptypb.Empty{})
+				dialog, err := client.CreateDialog(authCtx, &emptypb.Empty{})
 				if err != nil {
 					fmt.Printf("Error creating dialog: %v\n", err)
 					continue
@@ -69,7 +80,7 @@ func main() {
 				fmt.Printf("Created new dialog with ID: %s\n", currentDialogID)
 
 			case input == "/list":
-				listDialogs(client)
+				listDialogs(client, authCtx)
 
 			case strings.HasPrefix(input, "/switch "):
 				parts := strings.SplitN(input, " ", 2)
@@ -86,7 +97,20 @@ func main() {
 				fmt.Printf("Switched to dialog: %s\n", currentDialogID)
 
 			case input == "/messages":
-				listMessages(client, currentDialogID)
+				listMessages(client, authCtx, currentDialogID)
+
+			case strings.HasPrefix(input, "/events "):
+				parts := strings.SplitN(input, " ", 2)
+				if len(parts) < 2 {
+					fmt.Println("Usage: /events <message_id>")
+					continue
+				}
+				messageID := strings.TrimSpace(parts[1])
+				if !isValidUUID(messageID) {
+					fmt.Println("Invalid message ID format")
+					continue
+				}
+				listMessageEvents(client, authCtx, messageID)
 
 			case input == "/quit":
 				fmt.Println("Goodbye!")
@@ -103,27 +127,24 @@ func main() {
 					fmt.Println("Invalid dialog ID format")
 					continue
 				}
-				deleteDialog(client, id)
+				deleteDialog(client, authCtx, id)
 
 			default:
-				fmt.Println("Unknown command. Available commands: /new, /list, /switch, /delete, /messages, /quit")
+				fmt.Println("Unknown command. Available commands: /new, /list, /switch, /delete, /messages, /events, /quit")
 			}
 			continue
 		}
 
-		sendMessage(client, currentDialogID, input)
+		sendMessage(client, authCtx, currentDialogID, input)
 	}
 }
 
-func sendMessage(client chat.ChatServiceClient, dialogID, content string) {
+func sendMessage(client chat.ChatServiceClient, ctx context.Context, dialogID, content string) {
 	req := &chat.SendMessageRequest{
 		DialogId:    dialogID,
 		Content:     content,
 		MessageType: message.MessageType_MESSAGE_TYPE_USER,
 	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
 
 	stream, err := client.SendMessage(ctx, req)
 	if err != nil {
@@ -148,55 +169,38 @@ func sendMessage(client chat.ChatServiceClient, dialogID, content string) {
 
 		switch r := resp.GetResponse().(type) {
 		case *chat.SendMessageResponse_Event:
-			switch e := r.Event.GetEvent().(type) {
-			case *agentpb.StreamEvent_Thinking:
-				if !inThinking {
-					fmt.Printf("%s╭─ thinking ────────────────────────%s\n", dimGray, reset)
-					fmt.Print(dimGray)
-					inThinking = true
-				}
-				fmt.Print(e.Thinking.GetContent())
+			event := r.Event
+			switch e := event.GetEvent().(type) {
 			case *agentpb.StreamEvent_TextChunk:
-				if inThinking {
-					fmt.Printf("%s\n╰───────────────────────────────────%s\n\n", reset, reset)
-					inThinking = false
-				}
-				if !textStarted {
-					fmt.Printf("%sAssistant:%s ", bold, reset)
-					textStarted = true
-				}
 				fmt.Print(e.TextChunk.GetContent())
 			case *agentpb.StreamEvent_ToolStart:
-				fmt.Printf("\n%s[%s: searching...]%s\n", dimGray, e.ToolStart.GetToolName(), reset)
+				fmt.Printf("\n[Tool: %s starting...]\n", e.ToolStart.GetToolName())
 			case *agentpb.StreamEvent_ToolEnd:
 				if e.ToolEnd.GetSuccess() {
-					fmt.Printf("%s[%s: done]%s\n", dimGray, e.ToolEnd.GetToolName(), reset)
+					fmt.Printf("[Tool: %s completed]\n", e.ToolEnd.GetToolName())
 				} else {
-					fmt.Printf("%s[%s: error — %s]%s\n", dimGray, e.ToolEnd.GetToolName(), e.ToolEnd.GetErrorDetail(), reset)
+					fmt.Printf("[Tool: %s failed: %s]\n", e.ToolEnd.GetToolName(), e.ToolEnd.GetErrorDetail())
 				}
+			case *agentpb.StreamEvent_Thinking:
+				// Optionally display thinking content
 			case *agentpb.StreamEvent_Error:
-				fmt.Printf("\n[Error: %s]\n", e.Error.GetMessage())
+				fmt.Printf("\n[Error: %s - %s]\n", e.Error.GetCode(), e.Error.GetMessage())
 			case *agentpb.StreamEvent_Completion:
-				// text was already streamed incrementally via TextChunk
+				// Completion event contains full text and metadata
 			}
 		case *chat.SendMessageResponse_CompleteMessage:
+			// Complete message received (user or assistant message saved)
 		}
-	}
-	if inThinking {
-		fmt.Printf("%s\n╰───────────────────────────────────%s\n", reset, reset)
-	}
-	if !textStarted {
-		fmt.Print("Assistant: ")
 	}
 	fmt.Println()
 }
 
-func listDialogs(client chat.ChatServiceClient) {
+func listDialogs(client chat.ChatServiceClient, ctx context.Context) {
 	req := &chat.ListDialogsRequest{
 		PageSize: 10,
 	}
 
-	resp, err := client.ListDialogs(context.Background(), req)
+	resp, err := client.ListDialogs(ctx, req)
 	if err != nil {
 		fmt.Printf("Error listing dialogs: %v\n", err)
 		return
@@ -210,13 +214,13 @@ func listDialogs(client chat.ChatServiceClient) {
 	fmt.Println()
 }
 
-func listMessages(client chat.ChatServiceClient, dialogID string) {
+func listMessages(client chat.ChatServiceClient, ctx context.Context, dialogID string) {
 	req := &chat.ListMessagesRequest{
 		DialogId: dialogID,
 		PageSize: 20,
 	}
 
-	resp, err := client.ListMessages(context.Background(), req)
+	resp, err := client.ListMessages(ctx, req)
 	if err != nil {
 		fmt.Printf("Error listing messages: %v\n", err)
 		return
@@ -239,16 +243,125 @@ func isValidUUID(u string) bool {
 	return err == nil
 }
 
-func deleteDialog(client chat.ChatServiceClient, dialogID string) {
+func deleteDialog(client chat.ChatServiceClient, ctx context.Context, dialogID string) {
 	req := &chat.DeleteDialogRequest{
 		DialogId: dialogID,
 	}
 
-	_, err := client.DeleteDialog(context.Background(), req)
+	_, err := client.DeleteDialog(ctx, req)
 	if err != nil {
 		fmt.Printf("Error deleting dialog: %v\n", err)
 		return
 	}
 
 	fmt.Printf("Successfully deleted dialog: %s\n", dialogID)
+}
+
+func listMessageEvents(client chat.ChatServiceClient, ctx context.Context, messageID string) {
+	req := &chat.GetMessageEventsRequest{
+		MessageId: messageID,
+	}
+
+	resp, err := client.GetMessageEvents(ctx, req)
+	if err != nil {
+		fmt.Printf("Error getting message events: %v\n", err)
+		return
+	}
+
+	fmt.Printf("Found %d events for message %s:\n", len(resp.GetEvents()), messageID[:8])
+	for i, event := range resp.GetEvents() {
+		fmt.Printf("%d. ", i+1)
+		switch e := event.GetEvent().(type) {
+		case *agentpb.StreamEvent_TextChunk:
+			fmt.Printf("[TextChunk] %s\n", e.TextChunk.GetContent())
+		case *agentpb.StreamEvent_ToolStart:
+			fmt.Printf("[ToolStart] Tool: %s, CallID: %s, Input: %s\n",
+				e.ToolStart.GetToolName(), e.ToolStart.GetCallId(), e.ToolStart.GetRawInput())
+		case *agentpb.StreamEvent_ToolEnd:
+			status := "Success"
+			if !e.ToolEnd.GetSuccess() {
+				status = "Failed"
+			}
+			fmt.Printf("[ToolEnd] Tool: %s, CallID: %s, Status: %s\n",
+				e.ToolEnd.GetToolName(), e.ToolEnd.GetCallId(), status)
+		case *agentpb.StreamEvent_Thinking:
+			fmt.Printf("[Thinking] %s\n", e.Thinking.GetContent())
+		case *agentpb.StreamEvent_Error:
+			fmt.Printf("[Error] Code: %s, Message: %s\n", e.Error.GetCode(), e.Error.GetMessage())
+		case *agentpb.StreamEvent_Completion:
+			metadata := e.Completion.GetMetadata()
+			fmt.Printf("[Completion] FullText: %s, ToolCalls: %d, Latency: %dms, Sources: %v\n",
+				e.Completion.GetFullText(), metadata.GetTotalToolCalls(), metadata.GetLatencyMs(), metadata.GetSourceUrls())
+		}
+	}
+	fmt.Println()
+}
+
+// authenticateUser handles user registration or login
+func authenticateUser(conn *grpc.ClientConn) (string, error) {
+	userClient := user.NewUserServiceClient(conn)
+	scanner := bufio.NewScanner(os.Stdin)
+
+	fmt.Println("Welcome to Chat Client!")
+	fmt.Println("1. Register")
+	fmt.Println("2. Login")
+	fmt.Print("Choose an option (1 or 2): ")
+
+	if !scanner.Scan() {
+		return "", fmt.Errorf("input error")
+	}
+
+	choice := strings.TrimSpace(scanner.Text())
+
+	var username, password string
+	fmt.Print("Username: ")
+	if !scanner.Scan() {
+		return "", fmt.Errorf("input error")
+	}
+	username = strings.TrimSpace(scanner.Text())
+
+	fmt.Print("Password: ")
+	if !scanner.Scan() {
+		return "", fmt.Errorf("input error")
+	}
+	password = strings.TrimSpace(scanner.Text())
+
+	ctx := context.Background()
+
+	switch choice {
+	case "1":
+		// Register
+		req := &user.RegisterRequest{
+			Username: username,
+			Password: password,
+		}
+		resp, err := userClient.Register(ctx, req)
+		if err != nil {
+			return "", fmt.Errorf("registration failed: %w", err)
+		}
+		fmt.Println("Registration successful!")
+		return resp.GetToken(), nil
+
+	case "2":
+		// Login
+		req := &user.LoginRequest{
+			Username: username,
+			Password: password,
+		}
+		resp, err := userClient.Login(ctx, req)
+		if err != nil {
+			return "", fmt.Errorf("login failed: %w", err)
+		}
+		fmt.Println("Login successful!")
+		return resp.GetToken(), nil
+
+	default:
+		return "", fmt.Errorf("invalid choice")
+	}
+}
+
+// contextWithToken adds authorization metadata to context
+func contextWithToken(ctx context.Context, token string) context.Context {
+	md := metadata.Pairs("authorization", "Bearer "+token)
+	return metadata.NewOutgoingContext(ctx, md)
 }

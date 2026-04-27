@@ -83,6 +83,8 @@ resource "kubernetes_config_map" "chat-service_config" {
     "config.yaml" = templatefile("files/chat-service-config.yaml", {
       server_port = var.port
 
+      chat_context_size = var.chat.context_size
+
       database_host = var.database.host
       database_port = var.database.port
       database_name = var.database.name

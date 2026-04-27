@@ -12,19 +12,10 @@ enum ToolName {
   TOOL_NAME_PRODUCT_SEARCH = 4;
 }
 
-message SourceReference {
-  string url   = 1;
-  string title = 2;
-  string tool  = 3;
-}
-
 message AgentMetadata {
-  reserved 1;
-  reserved "source_urls";
-
-  repeated SourceReference sources          = 2;
-  int32                    total_tool_calls = 3;
-  int64                    latency_ms       = 4;
+  repeated string source_urls = 1;
+  int32                    total_tool_calls = 2;
+  int64                    latency_ms       = 3;
 }
 
 message TextChunkEvent {

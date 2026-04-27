@@ -9,47 +9,43 @@ from google.protobuf import descriptor_pool as _descriptor_pool
 from google.protobuf import runtime_version as _runtime_version
 from google.protobuf import symbol_database as _symbol_database
 from google.protobuf.internal import builder as _builder
+
 _runtime_version.ValidateProtobufRuntimeVersion(
-    _runtime_version.Domain.PUBLIC,
-    6,
-    31,
-    1,
-    '',
-    'assistant/v1/agent/agent.proto'
+    _runtime_version.Domain.PUBLIC, 6, 31, 1, "", "assistant/v1/agent/agent.proto"
 )
 # @@protoc_insertion_point(imports)
 
 _sym_db = _symbol_database.Default()
 
 
-
-
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1e\x61ssistant/v1/agent/agent.proto\x12\x12\x61ssistant.v1.agent\";\n\x0fSourceReference\x12\x0b\n\x03url\x18\x01 \x01(\t\x12\r\n\x05title\x18\x02 \x01(\t\x12\x0c\n\x04tool\x18\x03 \x01(\t\"\x86\x01\n\rAgentMetadata\x12\x34\n\x07sources\x18\x02 \x03(\x0b\x32#.assistant.v1.agent.SourceReference\x12\x18\n\x10total_tool_calls\x18\x03 \x01(\x05\x12\x12\n\nlatency_ms\x18\x04 \x01(\x03J\x04\x08\x01\x10\x02R\x0bsource_urls\"!\n\x0eTextChunkEvent\x12\x0f\n\x07\x63ontent\x18\x01 \x01(\t\"%\n\x12ThinkingChunkEvent\x12\x0f\n\x07\x63ontent\x18\x01 \x01(\t\"e\n\x0eToolStartEvent\x12\x0f\n\x07\x63\x61ll_id\x18\x01 \x01(\t\x12/\n\ttool_name\x18\x02 \x01(\x0e\x32\x1c.assistant.v1.agent.ToolName\x12\x11\n\traw_input\x18\x03 \x01(\t\"w\n\x0cToolEndEvent\x12\x0f\n\x07\x63\x61ll_id\x18\x01 \x01(\t\x12/\n\ttool_name\x18\x02 \x01(\x0e\x32\x1c.assistant.v1.agent.ToolName\x12\x0f\n\x07success\x18\x03 \x01(\x08\x12\x14\n\x0c\x65rror_detail\x18\x04 \x01(\t\"+\n\nErrorEvent\x12\x0c\n\x04\x63ode\x18\x01 \x01(\t\x12\x0f\n\x07message\x18\x02 \x01(\t\"Y\n\x0f\x43ompletionEvent\x12\x11\n\tfull_text\x18\x01 \x01(\t\x12\x33\n\x08metadata\x18\x02 \x01(\x0b\x32!.assistant.v1.agent.AgentMetadata\"\xe8\x02\n\x0bStreamEvent\x12\x38\n\ntext_chunk\x18\x01 \x01(\x0b\x32\".assistant.v1.agent.TextChunkEventH\x00\x12\x38\n\ntool_start\x18\x02 \x01(\x0b\x32\".assistant.v1.agent.ToolStartEventH\x00\x12\x34\n\x08tool_end\x18\x03 \x01(\x0b\x32 .assistant.v1.agent.ToolEndEventH\x00\x12:\n\x08thinking\x18\x04 \x01(\x0b\x32&.assistant.v1.agent.ThinkingChunkEventH\x00\x12/\n\x05\x65rror\x18\x05 \x01(\x0b\x32\x1e.assistant.v1.agent.ErrorEventH\x00\x12\x39\n\ncompletion\x18\x06 \x01(\x0b\x32#.assistant.v1.agent.CompletionEventH\x00\x42\x07\n\x05\x65vent*\x8d\x01\n\x08ToolName\x12\x19\n\x15TOOL_NAME_UNSPECIFIED\x10\x00\x12\x18\n\x14TOOL_NAME_RAG_SEARCH\x10\x01\x12\x15\n\x11TOOL_NAME_WB_NEWS\x10\x02\x12\x17\n\x13TOOL_NAME_ANALYTICS\x10\x03\x12\x1c\n\x18TOOL_NAME_PRODUCT_SEARCH\x10\x04\x42HZFgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent;agentb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(
+    b'\n\x1e\x61ssistant/v1/agent/agent.proto\x12\x12\x61ssistant.v1.agent"R\n\rAgentMetadata\x12\x13\n\x0bsource_urls\x18\x01 \x03(\t\x12\x18\n\x10total_tool_calls\x18\x02 \x01(\x05\x12\x12\n\nlatency_ms\x18\x03 \x01(\x03"!\n\x0eTextChunkEvent\x12\x0f\n\x07\x63ontent\x18\x01 \x01(\t"%\n\x12ThinkingChunkEvent\x12\x0f\n\x07\x63ontent\x18\x01 \x01(\t"e\n\x0eToolStartEvent\x12\x0f\n\x07\x63\x61ll_id\x18\x01 \x01(\t\x12/\n\ttool_name\x18\x02 \x01(\x0e\x32\x1c.assistant.v1.agent.ToolName\x12\x11\n\traw_input\x18\x03 \x01(\t"w\n\x0cToolEndEvent\x12\x0f\n\x07\x63\x61ll_id\x18\x01 \x01(\t\x12/\n\ttool_name\x18\x02 \x01(\x0e\x32\x1c.assistant.v1.agent.ToolName\x12\x0f\n\x07success\x18\x03 \x01(\x08\x12\x14\n\x0c\x65rror_detail\x18\x04 \x01(\t"+\n\nErrorEvent\x12\x0c\n\x04\x63ode\x18\x01 \x01(\t\x12\x0f\n\x07message\x18\x02 \x01(\t"Y\n\x0f\x43ompletionEvent\x12\x11\n\tfull_text\x18\x01 \x01(\t\x12\x33\n\x08metadata\x18\x02 \x01(\x0b\x32!.assistant.v1.agent.AgentMetadata"\xe8\x02\n\x0bStreamEvent\x12\x38\n\ntext_chunk\x18\x01 \x01(\x0b\x32".assistant.v1.agent.TextChunkEventH\x00\x12\x38\n\ntool_start\x18\x02 \x01(\x0b\x32".assistant.v1.agent.ToolStartEventH\x00\x12\x34\n\x08tool_end\x18\x03 \x01(\x0b\x32 .assistant.v1.agent.ToolEndEventH\x00\x12:\n\x08thinking\x18\x04 \x01(\x0b\x32&.assistant.v1.agent.ThinkingChunkEventH\x00\x12/\n\x05\x65rror\x18\x05 \x01(\x0b\x32\x1e.assistant.v1.agent.ErrorEventH\x00\x12\x39\n\ncompletion\x18\x06 \x01(\x0b\x32#.assistant.v1.agent.CompletionEventH\x00\x42\x07\n\x05\x65vent*\x8d\x01\n\x08ToolName\x12\x19\n\x15TOOL_NAME_UNSPECIFIED\x10\x00\x12\x18\n\x14TOOL_NAME_RAG_SEARCH\x10\x01\x12\x15\n\x11TOOL_NAME_WB_NEWS\x10\x02\x12\x17\n\x13TOOL_NAME_ANALYTICS\x10\x03\x12\x1c\n\x18TOOL_NAME_PRODUCT_SEARCH\x10\x04\x42HZFgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent;agentb\x06proto3'
+)
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
-_builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'assistant.v1.agent.agent_pb2', _globals)
+_builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, "assistant.v1.agent.agent_pb2", _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
-  _globals['DESCRIPTOR']._loaded_options = None
-  _globals['DESCRIPTOR']._serialized_options = b'ZFgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent;agent'
-  _globals['_TOOLNAME']._serialized_start=1050
-  _globals['_TOOLNAME']._serialized_end=1191
-  _globals['_SOURCEREFERENCE']._serialized_start=54
-  _globals['_SOURCEREFERENCE']._serialized_end=113
-  _globals['_AGENTMETADATA']._serialized_start=116
-  _globals['_AGENTMETADATA']._serialized_end=250
-  _globals['_TEXTCHUNKEVENT']._serialized_start=252
-  _globals['_TEXTCHUNKEVENT']._serialized_end=285
-  _globals['_THINKINGCHUNKEVENT']._serialized_start=287
-  _globals['_THINKINGCHUNKEVENT']._serialized_end=324
-  _globals['_TOOLSTARTEVENT']._serialized_start=326
-  _globals['_TOOLSTARTEVENT']._serialized_end=427
-  _globals['_TOOLENDEVENT']._serialized_start=429
-  _globals['_TOOLENDEVENT']._serialized_end=548
-  _globals['_ERROREVENT']._serialized_start=550
-  _globals['_ERROREVENT']._serialized_end=593
-  _globals['_COMPLETIONEVENT']._serialized_start=595
-  _globals['_COMPLETIONEVENT']._serialized_end=684
-  _globals['_STREAMEVENT']._serialized_start=687
-  _globals['_STREAMEVENT']._serialized_end=1047
+    _globals["DESCRIPTOR"]._loaded_options = None
+    _globals["DESCRIPTOR"]._serialized_options = (
+        b"ZFgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent;agent"
+    )
+    _globals["_TOOLNAME"]._serialized_start = 936
+    _globals["_TOOLNAME"]._serialized_end = 1077
+    _globals["_AGENTMETADATA"]._serialized_start = 54
+    _globals["_AGENTMETADATA"]._serialized_end = 136
+    _globals["_TEXTCHUNKEVENT"]._serialized_start = 138
+    _globals["_TEXTCHUNKEVENT"]._serialized_end = 171
+    _globals["_THINKINGCHUNKEVENT"]._serialized_start = 173
+    _globals["_THINKINGCHUNKEVENT"]._serialized_end = 210
+    _globals["_TOOLSTARTEVENT"]._serialized_start = 212
+    _globals["_TOOLSTARTEVENT"]._serialized_end = 313
+    _globals["_TOOLENDEVENT"]._serialized_start = 315
+    _globals["_TOOLENDEVENT"]._serialized_end = 434
+    _globals["_ERROREVENT"]._serialized_start = 436
+    _globals["_ERROREVENT"]._serialized_end = 479
+    _globals["_COMPLETIONEVENT"]._serialized_start = 481
+    _globals["_COMPLETIONEVENT"]._serialized_end = 570
+    _globals["_STREAMEVENT"]._serialized_start = 573
+    _globals["_STREAMEVENT"]._serialized_end = 933
 # @@protoc_insertion_point(module_scope)

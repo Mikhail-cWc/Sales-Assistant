@@ -62,29 +62,33 @@ func TestDialogOperations(t *testing.T) {
 }
 
 func testCreateDialog(t *testing.T, ctx context.Context, db *DB) {
-	dialog, err := db.CreateDialog(ctx)
+	dialog, err := db.CreateDialog(ctx, "test-user-1")
 	require.NoError(t, err, "CreateDialog should succeed")
 	require.NotEmpty(t, dialog.ID, "Dialog ID should not be empty")
+	require.Equal(t, "test-user-1", dialog.UserID, "UserID should match")
 	require.WithinDuration(t, time.Now().UTC(), dialog.CreatedAt, 2*time.Second)
 	require.WithinDuration(t, time.Now().UTC(), dialog.UpdatedAt, 2*time.Second)
 
 	var createdAt, updatedAt time.Time
+	var userID string
 	err = db.QueryRowContext(ctx,
-		"SELECT created_at, updated_at FROM dialogs WHERE id = $1",
+		"SELECT created_at, updated_at, user_id FROM dialogs WHERE id = $1",
 		dialog.ID,
-	).Scan(&createdAt, &updatedAt)
+	).Scan(&createdAt, &updatedAt, &userID)
 	require.NoError(t, err, "Should find created dialog")
 	require.Equal(t, dialog.CreatedAt, createdAt)
 	require.Equal(t, dialog.UpdatedAt, updatedAt)
+	require.Equal(t, "test-user-1", userID)
 }
 
 func testGetDialog(t *testing.T, ctx context.Context, db *DB) {
-	dialog, err := db.CreateDialog(ctx)
+	dialog, err := db.CreateDialog(ctx, "test-user-1")
 	require.NoError(t, err)
 
 	retrieved, err := db.GetDialog(ctx, dialog.ID)
 	require.NoError(t, err, "GetDialog should succeed")
 	require.Equal(t, dialog.ID, retrieved.ID)
+	require.Equal(t, dialog.UserID, retrieved.UserID)
 	require.Equal(t, dialog.CreatedAt, retrieved.CreatedAt)
 	require.Equal(t, dialog.UpdatedAt, retrieved.UpdatedAt)
 
@@ -93,30 +97,30 @@ func testGetDialog(t *testing.T, ctx context.Context, db *DB) {
 }
 
 func testDeleteDialog(t *testing.T, ctx context.Context, db *DB) {
-	dialog, err := db.CreateDialog(ctx)
+	dialog, err := db.CreateDialog(ctx, "test-user-1")
 	require.NoError(t, err)
 
-	err = db.DeleteDialog(ctx, dialog.ID)
+	err = db.DeleteDialog(ctx, "test-user-1", dialog.ID)
 	require.NoError(t, err, "DeleteDialog should succeed")
 
 	_, err = db.GetDialog(ctx, dialog.ID)
 	require.ErrorIs(t, err, ErrNotFound, "Dialog should be deleted")
 
-	err = db.DeleteDialog(ctx, uuid.NewString())
+	err = db.DeleteDialog(ctx, "test-user-1", uuid.NewString())
 	require.ErrorIs(t, err, ErrNotFound, "Should return ErrNotFound")
 }
 
 func testListDialogs(t *testing.T, ctx context.Context, db *DB) {
 	dialogs := make([]*Dialog, 10)
 	for i := 0; i < 10; i++ {
-		d, err := db.CreateDialog(ctx)
+		d, err := db.CreateDialog(ctx, "test-user-1")
 		require.NoError(t, err)
 		dialogs[i] = d
 		time.Sleep(10 * time.Millisecond)
 	}
 
 	t.Run("FirstPage", func(t *testing.T) {
-		result, nextToken, err := db.ListDialogs(ctx, 5, "")
+		result, nextToken, err := db.ListDialogs(ctx, "test-user-1", 5, "")
 		require.NoError(t, err, "ListDialogs should succeed")
 		require.Len(t, result, 5, "Should return 5 dialogs")
 		require.NotEmpty(t, nextToken, "Should have next page token")
@@ -125,10 +129,10 @@ func testListDialogs(t *testing.T, ctx context.Context, db *DB) {
 	})
 
 	t.Run("SecondPage", func(t *testing.T) {
-		_, token, err := db.ListDialogs(ctx, 5, "")
+		_, token, err := db.ListDialogs(ctx, "test-user-1", 5, "")
 		require.NoError(t, err)
 
-		result, nextToken, err := db.ListDialogs(ctx, 5, token)
+		result, nextToken, err := db.ListDialogs(ctx, "test-user-1", 5, token)
 		require.NoError(t, err)
 		require.Len(t, result, 5, "Should return 5 dialogs")
 		require.NotEmpty(t, nextToken, "Should have next page token")
@@ -140,11 +144,11 @@ func testListDialogs(t *testing.T, ctx context.Context, db *DB) {
 			err   error
 		)
 		for i := 0; i < 2; i++ {
-			_, token, err = db.ListDialogs(ctx, 5, token)
+			_, token, err = db.ListDialogs(ctx, "test-user-1", 5, token)
 			require.NoError(t, err)
 		}
 
-		result, nextToken, err := db.ListDialogs(ctx, 5, token)
+		result, nextToken, err := db.ListDialogs(ctx, "test-user-1", 5, token)
 		require.NoError(t, err)
 		require.Len(t, result, 0, "Should return no dialogs")
 		require.Empty(t, nextToken, "Should have no next token")
@@ -154,20 +158,20 @@ func testListDialogs(t *testing.T, ctx context.Context, db *DB) {
 		_, err := db.ExecContext(ctx, "TRUNCATE TABLE dialogs CASCADE")
 		require.NoError(t, err)
 
-		result, nextToken, err := db.ListDialogs(ctx, 10, "")
+		result, nextToken, err := db.ListDialogs(ctx, "test-user-1", 10, "")
 		require.NoError(t, err)
 		require.Empty(t, result, "Should return empty list")
 		require.Empty(t, nextToken, "Should have no next token")
 	})
 
 	t.Run("InvalidToken", func(t *testing.T) {
-		_, _, err := db.ListDialogs(ctx, 5, "invalid-token")
+		_, _, err := db.ListDialogs(ctx, "test-user-1", 5, "invalid-token")
 		require.Error(t, err, "Should return error for invalid token")
 	})
 }
 
 func testUpdateDialogTimestamp(t *testing.T, ctx context.Context, db *DB) {
-	dialog, err := db.CreateDialog(ctx)
+	dialog, err := db.CreateDialog(ctx, "test-user-1")
 	require.NoError(t, err)
 	originalUpdatedAt := dialog.UpdatedAt
 
