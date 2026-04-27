@@ -42,8 +42,6 @@ class RAGConfig:
     """Конфигурация для RAG пайплайна."""
 
     default_top_k: int
-    cache_enabled: bool
-    cache_threshold: float
     score_threshold: float
     relative_threshold: float | None
     score_drop_threshold: float | None
@@ -68,6 +66,52 @@ class LangfuseConfig:
 
 
 @dataclass
+class WBRedisConfig:
+    """Конфигурация Redis backend для tenant-aware WB cache."""
+
+    url: str
+
+
+@dataclass
+class WBCacheTTLConfig:
+    """TTL-настройки WB cache."""
+
+    catalog_seconds: int
+    news_seconds: int
+    analytics_seconds: int
+    capability_seconds: int
+    task_status_seconds: int
+
+
+@dataclass
+class SecurityConfig:
+    """Конфигурация Security Guard."""
+
+    enabled: bool
+    patterns_path: str
+    classifier_model: str
+    classifier_api_key: str
+    classifier_base_url: str
+    classifier_timeout: int
+
+
+@dataclass
+class WBIntegrationConfig:
+    """Единая конфигурация WB integration layer."""
+
+    enabled: bool
+    api_token: str
+    timeout_seconds: int
+    max_retries: int
+    retry_base_delay_seconds: float
+    retry_max_delay_seconds: float
+    cache_backend: str
+    redis: WBRedisConfig
+    cache_ttl: WBCacheTTLConfig
+    source_mode: str
+
+
+@dataclass
 class Config:
     """Общая конфигурация сервиса."""
 
@@ -77,6 +121,8 @@ class Config:
     rag: RAGConfig
     grpc: GRPCConfig
     langfuse: LangfuseConfig
+    wb_integration: WBIntegrationConfig
+    security: SecurityConfig
 
     @classmethod
     def _load_yaml_config(cls) -> dict[str, Any]:
@@ -151,12 +197,16 @@ class Config:
         """
         yaml_config = cls._load_yaml_config()
 
+        security_config = yaml_config["security"]
         llm_config = yaml_config["llm"]
         embeddings_config = yaml_config["embeddings"]
         qdrant_config = yaml_config["qdrant"]
         rag_config = yaml_config["rag"]
         grpc_config = yaml_config["grpc"]
         langfuse_config = yaml_config["langfuse"]
+        wb_integration_config = yaml_config["wb_integration"]
+        wb_redis_config = wb_integration_config["redis"]
+        wb_cache_ttl_config = wb_integration_config["cache_ttl"]
 
         return cls(
             llm=LLMConfig(
@@ -179,8 +229,6 @@ class Config:
             ),
             rag=RAGConfig(
                 default_top_k=cls._resolve_value(rag_config["default_top_k"], int),
-                cache_enabled=cls._resolve_value(rag_config["cache_enabled"], bool),
-                cache_threshold=cls._resolve_value(rag_config["cache_threshold"], float),
                 score_threshold=cls._resolve_value(rag_config["score_threshold"], float),
                 relative_threshold=cls._resolve_value(rag_config["relative_threshold"], float),
                 score_drop_threshold=cls._resolve_value(rag_config["score_drop_threshold"], float),
@@ -194,5 +242,53 @@ class Config:
                 public_key=cls._resolve_value(langfuse_config["public_key"], str) or None,
                 host=cls._resolve_value(langfuse_config["host"], str),
                 enabled=cls._resolve_value(langfuse_config["enabled"], bool),
+            ),
+            wb_integration=WBIntegrationConfig(
+                enabled=cls._resolve_value(wb_integration_config["enabled"], bool),
+                api_token=cls._resolve_value(wb_integration_config["api_token"], str),
+                timeout_seconds=cls._resolve_value(
+                    wb_integration_config["timeout_seconds"], int
+                ),
+                max_retries=cls._resolve_value(wb_integration_config["max_retries"], int),
+                retry_base_delay_seconds=cls._resolve_value(
+                    wb_integration_config["retry_base_delay_seconds"], float
+                ),
+                retry_max_delay_seconds=cls._resolve_value(
+                    wb_integration_config["retry_max_delay_seconds"], float
+                ),
+                cache_backend=cls._resolve_value(
+                    wb_integration_config["cache_backend"], str
+                ),
+                redis=WBRedisConfig(
+                    url=cls._resolve_value(wb_redis_config["url"], str),
+                ),
+                cache_ttl=WBCacheTTLConfig(
+                    catalog_seconds=cls._resolve_value(
+                        wb_cache_ttl_config["catalog_seconds"], int
+                    ),
+                    news_seconds=cls._resolve_value(
+                        wb_cache_ttl_config["news_seconds"], int
+                    ),
+                    analytics_seconds=cls._resolve_value(
+                        wb_cache_ttl_config["analytics_seconds"], int
+                    ),
+                    capability_seconds=cls._resolve_value(
+                        wb_cache_ttl_config["capability_seconds"], int
+                    ),
+                    task_status_seconds=cls._resolve_value(
+                        wb_cache_ttl_config["task_status_seconds"], int
+                    ),
+                ),
+                source_mode=cls._resolve_value(
+                    wb_integration_config["source_mode"], str
+                ),
+            ),
+            security=SecurityConfig(
+                enabled=cls._resolve_value(security_config["enabled"], bool),
+                patterns_path=cls._resolve_value(security_config["patterns_path"], str),
+                classifier_model=cls._resolve_value(security_config["classifier_model"], str),
+                classifier_api_key=cls._resolve_value(security_config["classifier_api_key"], str),
+                classifier_base_url=cls._resolve_value(security_config["classifier_base_url"], str),
+                classifier_timeout=cls._resolve_value(security_config["classifier_timeout"], int),
             ),
         )

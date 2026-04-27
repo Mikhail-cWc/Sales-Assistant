@@ -44,6 +44,9 @@ def main():
         raise ValueError("LLM_API_KEY environment variable is required")
     if not config.embeddings.api_key:
         raise ValueError("EMBEDDINGS_API_KEY environment variable is required")
+    if config.wb_integration.enabled and config.wb_integration.source_mode == "prod":
+        if not config.wb_integration.api_token:
+            raise ValueError("WB_API_TOKEN environment variable is required when WB_SOURCE_MODE is prod")
 
     logger.info("Starting gRPC server...")
     asyncio.run(start_grpc_server(config))
