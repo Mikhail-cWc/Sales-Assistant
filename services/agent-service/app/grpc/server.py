@@ -1,15 +1,22 @@
 import logging
 
 import grpc.aio
-from langchain_openai import ChatOpenAI
+from langchain_openrouter import ChatOpenRouter
 from langfuse.langchain import CallbackHandler as LangfuseCallbackHandler
+from langgraph.checkpoint.memory import InMemorySaver
 
 from api.gen.py.assistant.v1.agent import agent_service_pb2_grpc
 
 from ..agent.graph import create_sales_assistant_agent
+from ..agent.security import SecurityGuard
+from ..agent.tools.analytics import create_analytics_tool
+from ..agent.tools.product_search import create_product_search_tool
 from ..agent.tools.rag_search import create_rag_search_tool
+from ..agent.tools.session_cache import SessionToolCache
+from ..agent.tools.wb_news import create_wb_news_tool
 from ..config import Config
 from ..embeddings.openai_compatible import OpenAICompatibleEmbeddings
+from ..integrations.wb import WBServiceFactory
 from ..rag.prompts import SYSTEM_PROMPT
 from ..rag.retriever import DocumentRetriever
 from ..vector_store.qdrant import QdrantVectorStoreManager
@@ -20,6 +27,8 @@ logger = logging.getLogger(__name__)
 
 async def create_grpc_server(config: Config) -> grpc.aio.Server:
     logger.info("Initializing dependencies...")
+    graph_checkpointer = InMemorySaver()
+    session_tool_cache = SessionToolCache()
 
     embeddings = OpenAICompatibleEmbeddings(
         api_key=config.embeddings.api_key,
@@ -36,13 +45,14 @@ async def create_grpc_server(config: Config) -> grpc.aio.Server:
         vector_size=config.embeddings.vector_size,
     )
 
-    llm = ChatOpenAI(
+    llm = ChatOpenRouter(
         model=config.llm.model,
         api_key=config.llm.api_key,
         base_url=config.llm.base_url,
         timeout=config.llm.timeout,
         max_retries=config.llm.max_retries,
         streaming=True,
+        reasoning={"effort": "medium"},
     )
 
     retriever = DocumentRetriever(
@@ -60,7 +70,63 @@ async def create_grpc_server(config: Config) -> grpc.aio.Server:
     )
     tools = [rag_tool]
 
-    agent = create_sales_assistant_agent(llm, tools, SYSTEM_PROMPT)
+    wb_service_factory = None
+    if config.wb_integration.enabled:
+        wb_service_factory = WBServiceFactory(config.wb_integration)
+        tools.append(
+            create_wb_news_tool(
+                wb_service_factory,
+                session_tool_cache=session_tool_cache,
+                ttl_seconds=config.wb_integration.cache_ttl.news_seconds,
+            )
+        )
+        tools.append(
+            create_analytics_tool(
+                wb_service_factory,
+                session_tool_cache=session_tool_cache,
+                ttl_seconds=config.wb_integration.cache_ttl.analytics_seconds,
+            )
+        )
+        tools.append(
+            create_product_search_tool(
+                wb_service_factory,
+                session_tool_cache=session_tool_cache,
+                ttl_seconds=config.wb_integration.cache_ttl.catalog_seconds,
+            )
+        )
+        logger.info(
+            "WB integration enabled with source policy",
+            extra={
+                "default_source_mode": config.wb_integration.source_mode,
+            },
+        )
+    else:
+        logger.info("WB integration disabled by configuration")
+
+    security_guard = None
+    classifier_llm = None
+    if config.security.enabled:
+        security_guard = SecurityGuard(config.security)
+        classifier_llm = ChatOpenRouter(
+            model=config.security.classifier_model,
+            api_key=config.security.classifier_api_key,
+            base_url=config.security.classifier_base_url,
+            timeout=config.security.classifier_timeout,
+            max_retries=2,
+            streaming=False,
+        )
+        logger.info(
+            "Security classifier LLM initialized (model=%s)",
+            config.security.classifier_model,
+        )
+
+    agent = create_sales_assistant_agent(
+        llm,
+        tools,
+        SYSTEM_PROMPT,
+        checkpointer=graph_checkpointer,
+        classifier_llm=classifier_llm,
+    )
 
     langfuse_handler = None
     if config.langfuse.enabled:
@@ -69,8 +135,15 @@ async def create_grpc_server(config: Config) -> grpc.aio.Server:
 
     server = grpc.aio.server()
 
-    agent_service = AgentServiceServicer(agent, langfuse_handler)
+    agent_service = AgentServiceServicer(
+        agent,
+        langfuse_handler,
+        wb_api_token=config.wb_integration.api_token if config.wb_integration.enabled else "",
+        security_guard=security_guard,
+    )
     agent_service_pb2_grpc.add_AgentServiceServicer_to_server(agent_service, server)
+    setattr(server, "_wb_service_factory", wb_service_factory)
+    setattr(server, "_session_tool_cache", session_tool_cache)
 
     logger.info("gRPC server created and configured")
     return server
@@ -91,3 +164,10 @@ async def start_grpc_server(config: Config) -> None:
         logger.info("Shutting down gRPC server...")
         await server.stop(grace=5)
         logger.info("gRPC server stopped")
+    finally:
+        wb_service_factory = getattr(server, "_wb_service_factory", None)
+        if wb_service_factory:
+            await wb_service_factory.aclose()
+        session_tool_cache = getattr(server, "_session_tool_cache", None)
+        if session_tool_cache:
+            await session_tool_cache.aclose()

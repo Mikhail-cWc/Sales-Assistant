@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"sales-assistant/internal/database"
@@ -315,7 +316,7 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 
 	for {
 		agentResp, err := agentStream.Recv()
-		if err != nil {
+		if err == io.EOF {
 			break
 		}
 

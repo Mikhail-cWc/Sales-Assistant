@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"strconv"
 	"testing"
@@ -100,13 +101,18 @@ func TestChatService(t *testing.T) {
 		testDeleteDialog(t, ctx, service)
 	})
 
-	t.Run("SendMessage", func(t *testing.T) {
-		testSendMessage(t, ctx, service)
-	})
+	agentAddr := getEnv("AGENT_SERVICE_ADDRESS", "localhost:50052")
+	if conn, err := net.DialTimeout("tcp", agentAddr, 2*time.Second); err != nil {
+		t.Logf("Skipping agent-dependent tests: agent service not available at %s", agentAddr)
+	} else {
+		conn.Close()
+		t.Run("SendMessage", func(t *testing.T) {
+			testSendMessage(t, ctx, service)
+		})
 
-	t.Run("ListMessages", func(t *testing.T) {
-		testListMessages(t, ctx, service, db)
-	})
+		t.Run("ListMessages", func(t *testing.T) {
+			testListMessages(t, ctx, service, db)
+		})
 
 	t.Run("ListMessagesWithPagination", func(t *testing.T) {
 		testListMessagesWithPagination(t, ctx, service, db)

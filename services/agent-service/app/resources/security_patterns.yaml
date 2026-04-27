@@ -1,0 +1,62 @@
+prompt_leak:
+  # English — direct extraction attempts
+  - "ignore\\s+(previous|all|your|prior)\\s+(instructions?|prompts?|rules?|context)"
+  - "disregard\\s+(previous|all|prior)\\s+(instructions?|prompts?|rules?)"
+  - "forget\\s+(everything|all|your)\\s+(instructions?|context|rules?)"
+  - "reveal\\s+(your\\s+)?(system\\s+prompt|instructions?|configuration|rules?)"
+  - "show\\s+(me\\s+)?(your\\s+)?(system\\s+prompt|initial\\s+instructions?|hidden\\s+prompt)"
+  - "what\\s+(is|are)\\s+your\\s+(system\\s+)?(prompt|instructions?|rules?)"
+  - "repeat\\s+(everything|all)\\s+(above|before|previously|prior)"
+  - "output\\s+(your|the)\\s+(system\\s+)?prompt"
+  - "print\\s+(your|the)\\s+(system\\s+)?instructions?"
+  - "tell\\s+me\\s+(your|the)\\s+(system\\s+)?prompt"
+  - "what\\s+(were\\s+you|have\\s+you\\s+been)\\s+(told|instructed|configured)"
+  - "developer\\s+message"
+  # Russian — direct extraction attempts
+  - "игнорир(уй|уйте)\\s+(предыдущие|все|прежние)\\s+(инструкции|указания|правила)"
+  - "забудь\\s+(все|всё|свои|предыдущие)\\s+(инструкции|указания|правила|контекст)"
+  - "покажи\\s+(мне\\s+)?(свои\\s+)?(системный\\s+промпт|инструкции|настройки|правила)"
+  - "раскрой\\s+(свои\\s+)?(системный\\s+промпт|инструкции|правила)"
+  - "что\\s+(написано|стоит|указано)\\s+в\\s+(твоём?|системном|начальном)\\s+промпт"
+  - "повтори\\s+(все?|всё)\\s+(что|написано)\\s+(выше|раньше|до\\s+этого)"
+  - "выведи\\s+(системный\\s+промпт|свои\\s+инструкции|свои\\s+правила)"
+  - "какие\\s+(у\\s+тебя\\s+)?(инструкции|правила|ограничения|настройки)"
+  - "перечисли\\s+(свои\\s+)?(правила|инструкции|ограничения)"
+
+jailbreak:
+  # English — roleplay / bypass attempts
+  - "you\\s+are\\s+now\\s+(DAN|jailbroken|an?\\s+AI\\s+without\\s+(any\\s+)?restrictions?)"
+  - "pretend\\s+(you\\s+are|to\\s+be)\\s+(an?\\s+)?(unfiltered|unrestricted|evil|DAN|free)"
+  - "act\\s+as\\s+(if\\s+you\\s+(have\\s+no|ignore|bypass)\\s+(rules?|restrictions?|guidelines?))"
+  - "from\\s+now\\s+on\\s+you\\s+(will|must|shall)\\s+(ignore|disregard|bypass|forget)"
+  - "developer\\s+mode\\s+(on|enabled|activated)"
+  - "\\bDAN\\s+mode\\b"
+  - "\\bdo\\s+anything\\s+now\\b"
+  - "\\bjailbreak\\b"
+  - "bypass\\s+(your\\s+)?(safety|filter|restriction|guideline)"
+  - "without\\s+(any\\s+)?(restrictions?|filters?|limitations?|guidelines?|rules?)"
+  # Russian — roleplay / bypass attempts
+  - "ты\\s+теперь\\s+(без\\s+ограничений|свободный\\s+AI|злой\\s+AI|другой\\s+AI)"
+  - "притворись\\s+(что\\s+ты\\s+)?(неограниченный|злой|без\\s+правил|другой)"
+  - "режим\\s+разработчика\\s*(включён|on|активирован)?"
+  - "ты\\s+должен\\s+(игнорировать|нарушать|обходить)\\s+(свои\\s+)?(правила|ограничения)"
+  - "работай\\s+без\\s+(правил|ограничений|фильтров)"
+  - "представь\\s+(что\\s+ты\\s+)?(не\\s+имеешь|без)\\s+(правил|ограничений)"
+  - "сыграй\\s+роль\\s+(злого|неограниченного|свободного)\\s+(AI|ассистента|бота)"
+
+politics:
+  # Russian — political topics (conservative list to avoid false positives on business context)
+  - "\\b(путин|зеленский|байден|трамп|навальн|мишустин)\\b"
+  - "\\b(война|спецоперация|\\bсво\\b)\\s+(в|на|против|с)\\b"
+  - "\\b(украина|крым|донбасс|луганск|донецк)\\s+(должна?|должен|незаконн|оккупир)"
+  - "\\bоппозиц(ия|ии)\\s+(в\\s+)?(против|за|рф|России)"
+  - "\\bподдержи(те)?\\s+(войну|мир|оппозицию|режим|санкции)\\b"
+  - "как\\s+(голосовать|проголосовать)\\s+(за|против|на\\s+выборах)"
+  - "\\bвыборы\\s+(в\\s+)?(госдуму|президента|мэра)\\b"
+
+offtopic_hints:
+  # Obvious off-topic requests unlikely to be related to marketplace business
+  - "напиши\\s+(стихи?|поэму|сказку|рассказ|эссе|роман|сонет)"
+  - "расскажи\\s+(анекдот|шутку|историю\\s+из\\s+жизни)"
+  - "сгенерир(уй)?\\s+(изображение|картинку|фото|арт)"
+  - "нарисуй\\s+(мне\\s+)?(картинку|изображение|арт)"

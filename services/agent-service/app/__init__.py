@@ -1,5 +1,5 @@
 from .embeddings import BaseEmbeddings, OpenAICompatibleEmbeddings
-from .models import CacheEntry, Message, MessageRole
+from .models import Message, MessageRole
 from .vector_store import QdrantVectorStoreManager, VectorStoreManager
 
 __all__ = [
@@ -9,7 +9,6 @@ __all__ = [
     # Models
     "Message",
     "MessageRole",
-    "CacheEntry",
     # Vector Store
     "VectorStoreManager",
     "QdrantVectorStoreManager",

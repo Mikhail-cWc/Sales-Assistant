@@ -1,10 +1,12 @@
 # other
+docs/
 services/rag-service/rag_eval
 NOTES
 .cursor
 .vscode
 .DS_Store
 .claude
+.agent
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

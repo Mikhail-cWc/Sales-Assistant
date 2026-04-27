@@ -152,7 +152,12 @@ func sendMessage(client chat.ChatServiceClient, ctx context.Context, dialogID, c
 		return
 	}
 
-	fmt.Print("Assistant: ")
+	const (
+		dimGray  = "\x1b[2;90m"
+		reset    = "\x1b[0m"
+		bold     = "\x1b[1m"
+	)
+
 	for {
 		resp, err := stream.Recv()
 		if err != nil {

@@ -1,21 +1,17 @@
 from abc import ABC, abstractmethod
-from datetime import datetime
 from typing import Any, Optional
 
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 
-from ..models.cache import CacheEntry
-
 
 class VectorStoreManager(ABC):
     """
     Абстрактный базовый класс для работы с векторными хранилищами.
-    Определяет интерфейс для работы с документами и кэшем.
+    Определяет интерфейс для работы с документами.
     """
 
     COLLECTION_DOCUMENTS = "documents"
-    COLLECTION_SEMANTIC_CACHE = "semantic_cache"
 
     @abstractmethod
     def __init__(self, embeddings: Embeddings, vector_size: int = 1536):
@@ -81,58 +77,3 @@ class VectorStoreManager(ABC):
         """
         pass
 
-    @abstractmethod
-    async def add_to_cache(
-        self,
-        embeddings: Embeddings,
-        entry: CacheEntry | None = None,
-        query_text: str | None = None,
-        response: str | None = None,
-        timestamp: Optional[datetime] = None,
-    ) -> str:
-        """
-        Асинхронное добавление записи в semantic_cache.
-
-        :param embeddings: Объект Embeddings для создания эмбеддинга запроса
-        :param entry: Объект CacheEntry (приоритет над отдельными параметрами)
-        :type entry: CacheEntry | None
-        :param query_text: Текст запроса пользователя (если entry не указан)
-        :type query_text: str | None
-        :param response: Ответ от RAG (если entry не указан)
-        :type response: str | None
-        :param timestamp: Время создания (по умолчанию текущее время)
-        :type timestamp: Optional[datetime]
-        :returns: ID добавленной записи
-        :rtype: str
-        """
-        pass
-
-    @abstractmethod
-    async def search_cache(
-        self,
-        embeddings: Embeddings,
-        query: str,
-        k: int = 1,
-        score_threshold: Optional[float] = None,
-    ) -> Optional[CacheEntry]:
-        """
-        Асинхронный поиск в semantic_cache похожего запроса.
-
-        :param embeddings: Объект Embeddings для создания эмбеддинга запроса
-        :param query: Поисковый запрос
-        :type query: str
-        :param k: Количество результатов
-        :type k: int
-        :param score_threshold: Минимальный порог схожести (0-1)
-        :type score_threshold: Optional[float]
-        :returns: Объект CacheEntry или None если не найдено
-        :rtype: Optional[CacheEntry]
-        """
-        pass
-
-    @abstractmethod
-    async def clear_cache(self) -> None:
-        """
-        Асинхронно очищает semantic_cache.
-        """
-        pass
