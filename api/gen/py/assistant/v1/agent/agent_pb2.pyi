@@ -1,9 +1,13 @@
-from google.protobuf.internal import containers as _containers
-from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
+from collections.abc import Iterable as _Iterable
+from collections.abc import Mapping as _Mapping
+from typing import ClassVar as _ClassVar
+from typing import Optional as _Optional
+from typing import Union as _Union
+
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
-from collections.abc import Iterable as _Iterable, Mapping as _Mapping
-from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
+from google.protobuf.internal import containers as _containers
+from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
@@ -14,31 +18,27 @@ class ToolName(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     TOOL_NAME_WB_NEWS: _ClassVar[ToolName]
     TOOL_NAME_ANALYTICS: _ClassVar[ToolName]
     TOOL_NAME_PRODUCT_SEARCH: _ClassVar[ToolName]
+
 TOOL_NAME_UNSPECIFIED: ToolName
 TOOL_NAME_RAG_SEARCH: ToolName
 TOOL_NAME_WB_NEWS: ToolName
 TOOL_NAME_ANALYTICS: ToolName
 TOOL_NAME_PRODUCT_SEARCH: ToolName
 
-class SourceReference(_message.Message):
-    __slots__ = ("url", "title", "tool")
-    URL_FIELD_NUMBER: _ClassVar[int]
-    TITLE_FIELD_NUMBER: _ClassVar[int]
-    TOOL_FIELD_NUMBER: _ClassVar[int]
-    url: str
-    title: str
-    tool: str
-    def __init__(self, url: _Optional[str] = ..., title: _Optional[str] = ..., tool: _Optional[str] = ...) -> None: ...
-
 class AgentMetadata(_message.Message):
-    __slots__ = ("sources", "total_tool_calls", "latency_ms")
-    SOURCES_FIELD_NUMBER: _ClassVar[int]
+    __slots__ = ("source_urls", "total_tool_calls", "latency_ms")
+    SOURCE_URLS_FIELD_NUMBER: _ClassVar[int]
     TOTAL_TOOL_CALLS_FIELD_NUMBER: _ClassVar[int]
     LATENCY_MS_FIELD_NUMBER: _ClassVar[int]
-    sources: _containers.RepeatedCompositeFieldContainer[SourceReference]
+    source_urls: _containers.RepeatedScalarFieldContainer[str]
     total_tool_calls: int
     latency_ms: int
-    def __init__(self, sources: _Optional[_Iterable[_Union[SourceReference, _Mapping]]] = ..., total_tool_calls: _Optional[int] = ..., latency_ms: _Optional[int] = ...) -> None: ...
+    def __init__(
+        self,
+        source_urls: _Optional[_Iterable[str]] = ...,
+        total_tool_calls: _Optional[int] = ...,
+        latency_ms: _Optional[int] = ...,
+    ) -> None: ...
 
 class TextChunkEvent(_message.Message):
     __slots__ = ("content",)
@@ -60,7 +60,12 @@ class ToolStartEvent(_message.Message):
     call_id: str
     tool_name: ToolName
     raw_input: str
-    def __init__(self, call_id: _Optional[str] = ..., tool_name: _Optional[_Union[ToolName, str]] = ..., raw_input: _Optional[str] = ...) -> None: ...
+    def __init__(
+        self,
+        call_id: _Optional[str] = ...,
+        tool_name: _Optional[_Union[ToolName, str]] = ...,
+        raw_input: _Optional[str] = ...,
+    ) -> None: ...
 
 class ToolEndEvent(_message.Message):
     __slots__ = ("call_id", "tool_name", "success", "error_detail")
@@ -72,7 +77,13 @@ class ToolEndEvent(_message.Message):
     tool_name: ToolName
     success: bool
     error_detail: str
-    def __init__(self, call_id: _Optional[str] = ..., tool_name: _Optional[_Union[ToolName, str]] = ..., success: bool = ..., error_detail: _Optional[str] = ...) -> None: ...
+    def __init__(
+        self,
+        call_id: _Optional[str] = ...,
+        tool_name: _Optional[_Union[ToolName, str]] = ...,
+        success: bool = ...,
+        error_detail: _Optional[str] = ...,
+    ) -> None: ...
 
 class ErrorEvent(_message.Message):
     __slots__ = ("code", "message")
@@ -88,7 +99,11 @@ class CompletionEvent(_message.Message):
     METADATA_FIELD_NUMBER: _ClassVar[int]
     full_text: str
     metadata: AgentMetadata
-    def __init__(self, full_text: _Optional[str] = ..., metadata: _Optional[_Union[AgentMetadata, _Mapping]] = ...) -> None: ...
+    def __init__(
+        self,
+        full_text: _Optional[str] = ...,
+        metadata: _Optional[_Union[AgentMetadata, _Mapping]] = ...,
+    ) -> None: ...
 
 class StreamEvent(_message.Message):
     __slots__ = ("text_chunk", "tool_start", "tool_end", "thinking", "error", "completion")
@@ -104,4 +119,12 @@ class StreamEvent(_message.Message):
     thinking: ThinkingChunkEvent
     error: ErrorEvent
     completion: CompletionEvent
-    def __init__(self, text_chunk: _Optional[_Union[TextChunkEvent, _Mapping]] = ..., tool_start: _Optional[_Union[ToolStartEvent, _Mapping]] = ..., tool_end: _Optional[_Union[ToolEndEvent, _Mapping]] = ..., thinking: _Optional[_Union[ThinkingChunkEvent, _Mapping]] = ..., error: _Optional[_Union[ErrorEvent, _Mapping]] = ..., completion: _Optional[_Union[CompletionEvent, _Mapping]] = ...) -> None: ...
+    def __init__(
+        self,
+        text_chunk: _Optional[_Union[TextChunkEvent, _Mapping]] = ...,
+        tool_start: _Optional[_Union[ToolStartEvent, _Mapping]] = ...,
+        tool_end: _Optional[_Union[ToolEndEvent, _Mapping]] = ...,
+        thinking: _Optional[_Union[ThinkingChunkEvent, _Mapping]] = ...,
+        error: _Optional[_Union[ErrorEvent, _Mapping]] = ...,
+        completion: _Optional[_Union[CompletionEvent, _Mapping]] = ...,
+    ) -> None: ...

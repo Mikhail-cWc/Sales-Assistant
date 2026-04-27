@@ -30,6 +30,7 @@ variable "k8s-node-group" {
 variable "versions" {
   type = object({
     chat-service = string
+    agent-service  = string
   })
 }
 
@@ -45,10 +46,89 @@ variable "database" {
 variable "agent" {
   type = object({
     address = string
+    port    = number
   })
+  default = {
+    address = "agent-service:50052"
+    port    = 50052
+  }
 }
 
 variable "port" {
   type = number
   default = 50051
 }
+
+variable "chat" {
+  type = object({
+    context_size = number
+  })
+  default = {
+    context_size = 10
+  }
+}
+
+variable "agent_llm" {
+  type = object({
+    api_key     = string
+    model       = string
+    base_url    = string
+    timeout     = string
+    max_retries = string
+  })
+  default = {
+    api_key     = ""
+    model       = "google/gemini-2.5-flash-lite"
+    base_url    = "https://openrouter.ai/api/v1"
+    timeout     = "60"
+    max_retries = "3"
+  }
+}
+
+variable "agent_embeddings" {
+  type = object({
+    api_key     = string
+    model       = string
+    base_url    = string
+    timeout     = string
+    max_retries = string
+    vector_size = string
+  })
+  default = {
+    api_key     = ""
+    model       = "text-embedding-3-small"
+    base_url    = "https://openrouter.ai/api/v1"
+    timeout     = "60"
+    max_retries = "3"
+    vector_size = "1024"
+  }
+}
+
+variable "agent_qdrant" {
+  type = object({
+    url = string
+  })
+  default = {
+    url = "http://qdrant:6333"
+  }
+}
+
+variable "agent_config" {
+  type = object({
+    default_top_k      = string
+    cache_enabled      = string
+    cache_threshold    = string
+    grpc_max_workers   = string
+    langfuse_base_url   = string
+    langfuse_enabled    = string
+  })
+  default = {
+    default_top_k      = "5"
+    cache_enabled      = "false"
+    cache_threshold    = "0.85"
+    grpc_max_workers   = "10"
+    langfuse_base_url   = "http://158.160.211.47:3000"
+    langfuse_enabled    = "true"
+  }
+}
+

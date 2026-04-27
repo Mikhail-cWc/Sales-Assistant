@@ -25,7 +25,8 @@ proto-go:
 		--proto_path=$(PROTO_DIR) \
 		$(PROTO_DIR)/assistant/v1/message/*.proto \
 		$(PROTO_DIR)/assistant/v1/chat/*.proto \
-		$(PROTO_DIR)/assistant/v1/agent/*.proto
+		$(PROTO_DIR)/assistant/v1/agent/*.proto \
+		$(PROTO_DIR)/assistant/v1/user/*.proto
 
 proto-python:
 	@echo "Generating Python code from proto files..."
@@ -38,13 +39,15 @@ proto-python:
 		--proto_path=$(PROTO_DIR) \
 		$(PROTO_DIR)/assistant/v1/message/*.proto \
 		$(PROTO_DIR)/assistant/v1/chat/*.proto \
-		$(PROTO_DIR)/assistant/v1/agent/*.proto
+		$(PROTO_DIR)/assistant/v1/agent/*.proto \
+		$(PROTO_DIR)/assistant/v1/user/*.proto
 	@touch $(PY_GEN_DIR)/__init__.py
 	@touch $(PY_GEN_DIR)/assistant/__init__.py
 	@touch $(PY_GEN_DIR)/assistant/v1/__init__.py
 	@touch $(PY_GEN_DIR)/assistant/v1/message/__init__.py
 	@touch $(PY_GEN_DIR)/assistant/v1/chat/__init__.py
 	@touch $(PY_GEN_DIR)/assistant/v1/agent/__init__.py
+	@touch $(PY_GEN_DIR)/assistant/v1/user/__init__.py
 
 proto-descriptor:
 	@echo "Generating proto descriptor for Envoy..."
@@ -55,7 +58,8 @@ proto-descriptor:
 		--proto_path=$(PROTO_DIR) \
 		$(PROTO_DIR)/assistant/v1/message/*.proto \
 		$(PROTO_DIR)/assistant/v1/chat/*.proto \
-		$(PROTO_DIR)/assistant/v1/agent/*.proto
+		$(PROTO_DIR)/assistant/v1/agent/*.proto \
+		$(PROTO_DIR)/assistant/v1/user/*.proto
 
 proto: proto-go proto-python proto-descriptor
 
@@ -82,6 +86,12 @@ build_chat_service_docker: build_chat_service_linux
 
 upload_chat_service_docker: build_chat_service_docker
 	docker push "cr.yandex/$(DOCKER_REGISTRY)/chat-service:$(VER)"
+
+build_rag_service_docker:
+	docker build -f services/rag-service/Dockerfile . -t "cr.yandex/$(DOCKER_REGISTRY)/rag-service:$(VER)" --platform linux/amd64
+
+upload_rag_service_docker: build_rag_service_docker
+	docker push "cr.yandex/$(DOCKER_REGISTRY)/rag-service:$(VER)"
 
 chat_service: build_chat_service_docker upload_chat_service_docker
 

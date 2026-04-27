@@ -48,6 +48,19 @@ service ChatService {
       get: "/v1/chat/dialogs/{dialog_id}/messages"
     };
   }
+
+  rpc GetFirstMessage(GetFirstMessageRequest) returns (assistant.v1.message.Message) {
+    option (google.api.http) = {
+      get: "/v1/chat/dialogs/{dialog_id}/messages/first"
+    };
+  }
+
+  // Get events for a specific message
+  rpc GetMessageEvents(GetMessageEventsRequest) returns (GetMessageEventsResponse) {
+    option (google.api.http) = {
+      get: "/v1/chat/messages/{message_id}/events"
+    };
+  }
 }
 
 message ListDialogsRequest {
@@ -90,3 +103,14 @@ message ListMessagesResponse {
   string next_page_token = 2;
 }
 
+message GetFirstMessageRequest {
+  string dialog_id = 1;
+}
+
+message GetMessageEventsRequest {
+  string message_id = 1;
+}
+
+message GetMessageEventsResponse {
+  repeated assistant.v1.agent.StreamEvent events = 1;
+}

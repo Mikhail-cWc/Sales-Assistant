@@ -68,3 +68,21 @@ class ListMessagesResponse(_message.Message):
     messages: _containers.RepeatedCompositeFieldContainer[_message_pb2.Message]
     next_page_token: str
     def __init__(self, messages: _Optional[_Iterable[_Union[_message_pb2.Message, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
+
+class GetFirstMessageRequest(_message.Message):
+    __slots__ = ("dialog_id",)
+    DIALOG_ID_FIELD_NUMBER: _ClassVar[int]
+    dialog_id: str
+    def __init__(self, dialog_id: _Optional[str] = ...) -> None: ...
+
+class GetMessageEventsRequest(_message.Message):
+    __slots__ = ("message_id",)
+    MESSAGE_ID_FIELD_NUMBER: _ClassVar[int]
+    message_id: str
+    def __init__(self, message_id: _Optional[str] = ...) -> None: ...
+
+class GetMessageEventsResponse(_message.Message):
+    __slots__ = ("events",)
+    EVENTS_FIELD_NUMBER: _ClassVar[int]
+    events: _containers.RepeatedCompositeFieldContainer[_agent_pb2.StreamEvent]
+    def __init__(self, events: _Optional[_Iterable[_Union[_agent_pb2.StreamEvent, _Mapping]]] = ...) -> None: ...

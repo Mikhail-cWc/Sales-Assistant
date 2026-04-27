@@ -2,6 +2,14 @@ server:
   host: 0.0.0.0
   port: ${server_port}
 
+metrics:
+  enabled: true
+  host: 0.0.0.0
+  port: 9090
+
+chat:
+  context_size: ${chat_context_size}
+
 database:
   host: "${database_host}"
   port: ${database_port}
