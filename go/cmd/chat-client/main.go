@@ -158,9 +158,6 @@ func sendMessage(client chat.ChatServiceClient, ctx context.Context, dialogID, c
 		bold     = "\x1b[1m"
 	)
 
-	inThinking := false
-	textStarted := false
-
 	for {
 		resp, err := stream.Recv()
 		if err != nil {

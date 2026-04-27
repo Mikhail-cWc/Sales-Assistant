@@ -17,7 +17,7 @@ from api.gen.py.assistant.v1.agent import (
 from ..agent.security import SecurityGuard
 from ..integrations.wb import bind_wb_user_context, build_wb_user_context
 from ..models.message import MessageRole
-from .converters import build_source_reference, proto_to_message, tool_name_to_proto
+from .converters import proto_to_message, tool_name_to_proto
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +103,7 @@ class AgentServiceServicer(agent_service_pb2_grpc.AgentServiceServicer):
                     tool_output = event["data"].get("output", "")
                     if isinstance(tool_output, str):
                         for url in SOURCE_URL_PATTERN.findall(tool_output):
-                            sources.append(build_source_reference(url, tool_str))
+                            sources.append(url)
                     yield agent_pb2.StreamEvent(
                         tool_end=agent_pb2.ToolEndEvent(
                             call_id=call_id,
@@ -123,7 +123,7 @@ class AgentServiceServicer(agent_service_pb2_grpc.AgentServiceServicer):
             completion=agent_pb2.CompletionEvent(
                 full_text="".join(full_content),
                 metadata=agent_pb2.AgentMetadata(
-                    sources=sources,
+                    source_urls=sources,
                     total_tool_calls=tool_call_count,
                     latency_ms=int((time.monotonic() - start_time) * 1000),
                 ),
