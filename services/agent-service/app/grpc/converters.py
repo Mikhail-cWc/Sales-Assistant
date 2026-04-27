@@ -100,7 +100,3 @@ _TOOL_NAME_MAP = {
 
 def tool_name_to_proto(name: str) -> agent_pb2.ToolName:
     return _TOOL_NAME_MAP.get(name, agent_pb2.TOOL_NAME_UNSPECIFIED)
-
-
-def build_source_reference(url: str, tool: str) -> agent_pb2.SourceReference:
-    return agent_pb2.SourceReference(url=url, tool=tool)

@@ -9,83 +9,68 @@ from google.protobuf import descriptor_pool as _descriptor_pool
 from google.protobuf import runtime_version as _runtime_version
 from google.protobuf import symbol_database as _symbol_database
 from google.protobuf.internal import builder as _builder
-
 _runtime_version.ValidateProtobufRuntimeVersion(
-    _runtime_version.Domain.PUBLIC, 6, 31, 1, "", "assistant/v1/chat/chat_service.proto"
+    _runtime_version.Domain.PUBLIC,
+    6,
+    31,
+    1,
+    '',
+    'assistant/v1/chat/chat_service.proto'
 )
 # @@protoc_insertion_point(imports)
 
 _sym_db = _symbol_database.Default()
 
 
-from assistant.v1.agent import agent_pb2 as assistant_dot_v1_dot_agent_dot_agent__pb2
 from assistant.v1.chat import chat_pb2 as assistant_dot_v1_dot_chat_dot_chat__pb2
-from assistant.v1.message import (
-    message_pb2 as assistant_dot_v1_dot_message_dot_message__pb2,
-)
-from google.api import annotations_pb2 as google_dot_api_dot_annotations__pb2
+from assistant.v1.agent import agent_pb2 as assistant_dot_v1_dot_agent_dot_agent__pb2
+from assistant.v1.message import message_pb2 as assistant_dot_v1_dot_message_dot_message__pb2
 from google.protobuf import empty_pb2 as google_dot_protobuf_dot_empty__pb2
+from google.api import annotations_pb2 as google_dot_api_dot_annotations__pb2
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(
-    b'\n$assistant/v1/chat/chat_service.proto\x12\x11\x61ssistant.v1.chat\x1a\x1c\x61ssistant/v1/chat/chat.proto\x1a\x1e\x61ssistant/v1/agent/agent.proto\x1a"assistant/v1/message/message.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1cgoogle/api/annotations.proto";\n\x12ListDialogsRequest\x12\x11\n\tpage_size\x18\x01 \x01(\x03\x12\x12\n\npage_token\x18\x02 \x01(\t"Z\n\x13ListDialogsResponse\x12*\n\x07\x64ialogs\x18\x01 \x03(\x0b\x32\x19.assistant.v1.chat.Dialog\x12\x17\n\x0fnext_page_token\x18\x02 \x01(\t"(\n\x13\x44\x65leteDialogRequest\x12\x11\n\tdialog_id\x18\x01 \x01(\t"q\n\x12SendMessageRequest\x12\x11\n\tdialog_id\x18\x01 \x01(\t\x12\x0f\n\x07\x63ontent\x18\x02 \x01(\t\x12\x37\n\x0cmessage_type\x18\x03 \x01(\x0e\x32!.assistant.v1.message.MessageType"\xb1\x01\n\x13SendMessageResponse\x12\x39\n\x10\x63omplete_message\x18\x02 \x01(\x0b\x32\x1d.assistant.v1.message.MessageH\x00\x12\x30\n\x05\x65vent\x18\x04 \x01(\x0b\x32\x1f.assistant.v1.agent.StreamEventH\x00\x42\n\n\x08responseJ\x04\x08\x01\x10\x02J\x04\x08\x03\x10\x04R\x05\x63hunkR\x0e\x61gent_metadata"O\n\x13ListMessagesRequest\x12\x11\n\tdialog_id\x18\x01 \x01(\t\x12\x11\n\tpage_size\x18\x02 \x01(\x03\x12\x12\n\npage_token\x18\x03 \x01(\t"`\n\x14ListMessagesResponse\x12/\n\x08messages\x18\x01 \x03(\x0b\x32\x1d.assistant.v1.message.Message\x12\x17\n\x0fnext_page_token\x18\x02 \x01(\t"+\n\x16GetFirstMessageRequest\x12\x11\n\tdialog_id\x18\x01 \x01(\t"-\n\x17GetMessageEventsRequest\x12\x12\n\nmessage_id\x18\x01 \x01(\t"K\n\x18GetMessageEventsResponse\x12/\n\x06\x65vents\x18\x01 \x03(\x0b\x32\x1f.assistant.v1.agent.StreamEvent2\xaf\x07\n\x0b\x43hatService\x12^\n\x0c\x43reateDialog\x12\x16.google.protobuf.Empty\x1a\x19.assistant.v1.chat.Dialog"\x1b\x82\xd3\xe4\x93\x02\x15"\x10/v1/chat/dialogs:\x01*\x12v\n\x0bListDialogs\x12%.assistant.v1.chat.ListDialogsRequest\x1a&.assistant.v1.chat.ListDialogsResponse"\x18\x82\xd3\xe4\x93\x02\x12\x12\x10/v1/chat/dialogs\x12t\n\x0c\x44\x65leteDialog\x12&.assistant.v1.chat.DeleteDialogRequest\x1a\x16.google.protobuf.Empty"$\x82\xd3\xe4\x93\x02\x1e*\x1c/v1/chat/dialogs/{dialog_id}\x12\x90\x01\n\x0bSendMessage\x12%.assistant.v1.chat.SendMessageRequest\x1a&.assistant.v1.chat.SendMessageResponse"0\x82\xd3\xe4\x93\x02*"%/v1/chat/dialogs/{dialog_id}/messages:\x01*0\x01\x12\x8e\x01\n\x0cListMessages\x12&.assistant.v1.chat.ListMessagesRequest\x1a\'.assistant.v1.chat.ListMessagesResponse"-\x82\xd3\xe4\x93\x02\'\x12%/v1/chat/dialogs/{dialog_id}/messages\x12\x90\x01\n\x0fGetFirstMessage\x12).assistant.v1.chat.GetFirstMessageRequest\x1a\x1d.assistant.v1.message.Message"3\x82\xd3\xe4\x93\x02-\x12+/v1/chat/dialogs/{dialog_id}/messages/first\x12\x9a\x01\n\x10GetMessageEvents\x12*.assistant.v1.chat.GetMessageEventsRequest\x1a+.assistant.v1.chat.GetMessageEventsResponse"-\x82\xd3\xe4\x93\x02\'\x12%/v1/chat/messages/{message_id}/eventsBFZDgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/chat;chatb\x06proto3'
-)
+
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$assistant/v1/chat/chat_service.proto\x12\x11\x61ssistant.v1.chat\x1a\x1c\x61ssistant/v1/chat/chat.proto\x1a\x1e\x61ssistant/v1/agent/agent.proto\x1a\"assistant/v1/message/message.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1cgoogle/api/annotations.proto\";\n\x12ListDialogsRequest\x12\x11\n\tpage_size\x18\x01 \x01(\x03\x12\x12\n\npage_token\x18\x02 \x01(\t\"Z\n\x13ListDialogsResponse\x12*\n\x07\x64ialogs\x18\x01 \x03(\x0b\x32\x19.assistant.v1.chat.Dialog\x12\x17\n\x0fnext_page_token\x18\x02 \x01(\t\"(\n\x13\x44\x65leteDialogRequest\x12\x11\n\tdialog_id\x18\x01 \x01(\t\"q\n\x12SendMessageRequest\x12\x11\n\tdialog_id\x18\x01 \x01(\t\x12\x0f\n\x07\x63ontent\x18\x02 \x01(\t\x12\x37\n\x0cmessage_type\x18\x03 \x01(\x0e\x32!.assistant.v1.message.MessageType\"\xb1\x01\n\x13SendMessageResponse\x12\x39\n\x10\x63omplete_message\x18\x02 \x01(\x0b\x32\x1d.assistant.v1.message.MessageH\x00\x12\x30\n\x05\x65vent\x18\x04 \x01(\x0b\x32\x1f.assistant.v1.agent.StreamEventH\x00\x42\n\n\x08responseJ\x04\x08\x01\x10\x02J\x04\x08\x03\x10\x04R\x05\x63hunkR\x0e\x61gent_metadata\"O\n\x13ListMessagesRequest\x12\x11\n\tdialog_id\x18\x01 \x01(\t\x12\x11\n\tpage_size\x18\x02 \x01(\x03\x12\x12\n\npage_token\x18\x03 \x01(\t\"`\n\x14ListMessagesResponse\x12/\n\x08messages\x18\x01 \x03(\x0b\x32\x1d.assistant.v1.message.Message\x12\x17\n\x0fnext_page_token\x18\x02 \x01(\t\"+\n\x16GetFirstMessageRequest\x12\x11\n\tdialog_id\x18\x01 \x01(\t\"-\n\x17GetMessageEventsRequest\x12\x12\n\nmessage_id\x18\x01 \x01(\t\"K\n\x18GetMessageEventsResponse\x12/\n\x06\x65vents\x18\x01 \x03(\x0b\x32\x1f.assistant.v1.agent.StreamEvent2\xaf\x07\n\x0b\x43hatService\x12^\n\x0c\x43reateDialog\x12\x16.google.protobuf.Empty\x1a\x19.assistant.v1.chat.Dialog\"\x1b\x82\xd3\xe4\x93\x02\x15\"\x10/v1/chat/dialogs:\x01*\x12v\n\x0bListDialogs\x12%.assistant.v1.chat.ListDialogsRequest\x1a&.assistant.v1.chat.ListDialogsResponse\"\x18\x82\xd3\xe4\x93\x02\x12\x12\x10/v1/chat/dialogs\x12t\n\x0c\x44\x65leteDialog\x12&.assistant.v1.chat.DeleteDialogRequest\x1a\x16.google.protobuf.Empty\"$\x82\xd3\xe4\x93\x02\x1e*\x1c/v1/chat/dialogs/{dialog_id}\x12\x90\x01\n\x0bSendMessage\x12%.assistant.v1.chat.SendMessageRequest\x1a&.assistant.v1.chat.SendMessageResponse\"0\x82\xd3\xe4\x93\x02*\"%/v1/chat/dialogs/{dialog_id}/messages:\x01*0\x01\x12\x8e\x01\n\x0cListMessages\x12&.assistant.v1.chat.ListMessagesRequest\x1a\'.assistant.v1.chat.ListMessagesResponse\"-\x82\xd3\xe4\x93\x02\'\x12%/v1/chat/dialogs/{dialog_id}/messages\x12\x90\x01\n\x0fGetFirstMessage\x12).assistant.v1.chat.GetFirstMessageRequest\x1a\x1d.assistant.v1.message.Message\"3\x82\xd3\xe4\x93\x02-\x12+/v1/chat/dialogs/{dialog_id}/messages/first\x12\x9a\x01\n\x10GetMessageEvents\x12*.assistant.v1.chat.GetMessageEventsRequest\x1a+.assistant.v1.chat.GetMessageEventsResponse\"-\x82\xd3\xe4\x93\x02\'\x12%/v1/chat/messages/{message_id}/eventsBFZDgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/chat;chatb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
-_builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, "assistant.v1.chat.chat_service_pb2", _globals)
+_builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'assistant.v1.chat.chat_service_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
-    _globals["DESCRIPTOR"]._loaded_options = None
-    _globals["DESCRIPTOR"]._serialized_options = (
-        b"ZDgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/chat;chat"
-    )
-    _globals["_CHATSERVICE"].methods_by_name["CreateDialog"]._loaded_options = None
-    _globals["_CHATSERVICE"].methods_by_name[
-        "CreateDialog"
-    ]._serialized_options = b'\202\323\344\223\002\025"\020/v1/chat/dialogs:\001*'
-    _globals["_CHATSERVICE"].methods_by_name["ListDialogs"]._loaded_options = None
-    _globals["_CHATSERVICE"].methods_by_name[
-        "ListDialogs"
-    ]._serialized_options = b"\202\323\344\223\002\022\022\020/v1/chat/dialogs"
-    _globals["_CHATSERVICE"].methods_by_name["DeleteDialog"]._loaded_options = None
-    _globals["_CHATSERVICE"].methods_by_name[
-        "DeleteDialog"
-    ]._serialized_options = b"\202\323\344\223\002\036*\034/v1/chat/dialogs/{dialog_id}"
-    _globals["_CHATSERVICE"].methods_by_name["SendMessage"]._loaded_options = None
-    _globals["_CHATSERVICE"].methods_by_name[
-        "SendMessage"
-    ]._serialized_options = b'\202\323\344\223\002*"%/v1/chat/dialogs/{dialog_id}/messages:\001*'
-    _globals["_CHATSERVICE"].methods_by_name["ListMessages"]._loaded_options = None
-    _globals["_CHATSERVICE"].methods_by_name[
-        "ListMessages"
-    ]._serialized_options = b"\202\323\344\223\002'\022%/v1/chat/dialogs/{dialog_id}/messages"
-    _globals["_CHATSERVICE"].methods_by_name["GetFirstMessage"]._loaded_options = None
-    _globals["_CHATSERVICE"].methods_by_name[
-        "GetFirstMessage"
-    ]._serialized_options = b"\202\323\344\223\002-\022+/v1/chat/dialogs/{dialog_id}/messages/first"
-    _globals["_CHATSERVICE"].methods_by_name["GetMessageEvents"]._loaded_options = None
-    _globals["_CHATSERVICE"].methods_by_name[
-        "GetMessageEvents"
-    ]._serialized_options = b"\202\323\344\223\002'\022%/v1/chat/messages/{message_id}/events"
-    _globals["_LISTDIALOGSREQUEST"]._serialized_start = 216
-    _globals["_LISTDIALOGSREQUEST"]._serialized_end = 275
-    _globals["_LISTDIALOGSRESPONSE"]._serialized_start = 277
-    _globals["_LISTDIALOGSRESPONSE"]._serialized_end = 367
-    _globals["_DELETEDIALOGREQUEST"]._serialized_start = 369
-    _globals["_DELETEDIALOGREQUEST"]._serialized_end = 409
-    _globals["_SENDMESSAGEREQUEST"]._serialized_start = 411
-    _globals["_SENDMESSAGEREQUEST"]._serialized_end = 524
-    _globals["_SENDMESSAGERESPONSE"]._serialized_start = 527
-    _globals["_SENDMESSAGERESPONSE"]._serialized_end = 704
-    _globals["_LISTMESSAGESREQUEST"]._serialized_start = 706
-    _globals["_LISTMESSAGESREQUEST"]._serialized_end = 785
-    _globals["_LISTMESSAGESRESPONSE"]._serialized_start = 787
-    _globals["_LISTMESSAGESRESPONSE"]._serialized_end = 883
-    _globals["_GETFIRSTMESSAGEREQUEST"]._serialized_start = 885
-    _globals["_GETFIRSTMESSAGEREQUEST"]._serialized_end = 928
-    _globals["_GETMESSAGEEVENTSREQUEST"]._serialized_start = 930
-    _globals["_GETMESSAGEEVENTSREQUEST"]._serialized_end = 975
-    _globals["_GETMESSAGEEVENTSRESPONSE"]._serialized_start = 977
-    _globals["_GETMESSAGEEVENTSRESPONSE"]._serialized_end = 1052
-    _globals["_CHATSERVICE"]._serialized_start = 1055
-    _globals["_CHATSERVICE"]._serialized_end = 1998
+  _globals['DESCRIPTOR']._loaded_options = None
+  _globals['DESCRIPTOR']._serialized_options = b'ZDgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/chat;chat'
+  _globals['_CHATSERVICE'].methods_by_name['CreateDialog']._loaded_options = None
+  _globals['_CHATSERVICE'].methods_by_name['CreateDialog']._serialized_options = b'\202\323\344\223\002\025\"\020/v1/chat/dialogs:\001*'
+  _globals['_CHATSERVICE'].methods_by_name['ListDialogs']._loaded_options = None
+  _globals['_CHATSERVICE'].methods_by_name['ListDialogs']._serialized_options = b'\202\323\344\223\002\022\022\020/v1/chat/dialogs'
+  _globals['_CHATSERVICE'].methods_by_name['DeleteDialog']._loaded_options = None
+  _globals['_CHATSERVICE'].methods_by_name['DeleteDialog']._serialized_options = b'\202\323\344\223\002\036*\034/v1/chat/dialogs/{dialog_id}'
+  _globals['_CHATSERVICE'].methods_by_name['SendMessage']._loaded_options = None
+  _globals['_CHATSERVICE'].methods_by_name['SendMessage']._serialized_options = b'\202\323\344\223\002*\"%/v1/chat/dialogs/{dialog_id}/messages:\001*'
+  _globals['_CHATSERVICE'].methods_by_name['ListMessages']._loaded_options = None
+  _globals['_CHATSERVICE'].methods_by_name['ListMessages']._serialized_options = b'\202\323\344\223\002\'\022%/v1/chat/dialogs/{dialog_id}/messages'
+  _globals['_CHATSERVICE'].methods_by_name['GetFirstMessage']._loaded_options = None
+  _globals['_CHATSERVICE'].methods_by_name['GetFirstMessage']._serialized_options = b'\202\323\344\223\002-\022+/v1/chat/dialogs/{dialog_id}/messages/first'
+  _globals['_CHATSERVICE'].methods_by_name['GetMessageEvents']._loaded_options = None
+  _globals['_CHATSERVICE'].methods_by_name['GetMessageEvents']._serialized_options = b'\202\323\344\223\002\'\022%/v1/chat/messages/{message_id}/events'
+  _globals['_LISTDIALOGSREQUEST']._serialized_start=216
+  _globals['_LISTDIALOGSREQUEST']._serialized_end=275
+  _globals['_LISTDIALOGSRESPONSE']._serialized_start=277
+  _globals['_LISTDIALOGSRESPONSE']._serialized_end=367
+  _globals['_DELETEDIALOGREQUEST']._serialized_start=369
+  _globals['_DELETEDIALOGREQUEST']._serialized_end=409
+  _globals['_SENDMESSAGEREQUEST']._serialized_start=411
+  _globals['_SENDMESSAGEREQUEST']._serialized_end=524
+  _globals['_SENDMESSAGERESPONSE']._serialized_start=527
+  _globals['_SENDMESSAGERESPONSE']._serialized_end=704
+  _globals['_LISTMESSAGESREQUEST']._serialized_start=706
+  _globals['_LISTMESSAGESREQUEST']._serialized_end=785
+  _globals['_LISTMESSAGESRESPONSE']._serialized_start=787
+  _globals['_LISTMESSAGESRESPONSE']._serialized_end=883
+  _globals['_GETFIRSTMESSAGEREQUEST']._serialized_start=885
+  _globals['_GETFIRSTMESSAGEREQUEST']._serialized_end=928
+  _globals['_GETMESSAGEEVENTSREQUEST']._serialized_start=930
+  _globals['_GETMESSAGEEVENTSREQUEST']._serialized_end=975
+  _globals['_GETMESSAGEEVENTSRESPONSE']._serialized_start=977
+  _globals['_GETMESSAGEEVENTSRESPONSE']._serialized_end=1052
+  _globals['_CHATSERVICE']._serialized_start=1055
+  _globals['_CHATSERVICE']._serialized_end=1998
 # @@protoc_insertion_point(module_scope)
