@@ -149,7 +149,13 @@ export const apiClient = {
             try {
               // Превращаем строку в объект и отдаём его через yield
               const data = JSON.parse(jsonStr);
-              yield data;
+              if (Array.isArray(data)) {
+                for (const item of data) {
+                  yield item;
+                }
+              } else {
+                yield data;
+              }
             } catch (e) {
               console.log(e);
             }

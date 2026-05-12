@@ -9,6 +9,8 @@
 #
 # Make sure to update the credential placeholders with your own secrets.
 
+name: sales-assistant
+
 services:
   # Main PostgreSQL database for the application
   db:
@@ -20,6 +22,11 @@ services:
     env_file: ../generated/db.env
     ports:
       - "9432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
     networks:
       - sales-assistant-network
     restart: unless-stopped
@@ -42,6 +49,7 @@ services:
 
   # Agent Service (LangGraph)
   agent-service:
+    platform: linux/amd64
     build:
       context: ../../
       dockerfile: docker/agent-service/Dockerfile
@@ -76,6 +84,11 @@ services:
       # gRPC Configuration
       GRPC_PORT: ${GRPC_PORT:-50052}
       GRPC_MAX_WORKERS: ${GRPC_MAX_WORKERS:-10}
+
+      # Security classifier (disabled by default in dev to avoid blocking startup smoke tests)
+      SECURITY_ENABLED: ${SECURITY_ENABLED:-false}
+      SECURITY_CLASSIFIER_MODEL: ${SECURITY_CLASSIFIER_MODEL:-google/gemini-2.5-flash-lite}
+      SECURITY_CLASSIFIER_TIMEOUT: ${SECURITY_CLASSIFIER_TIMEOUT:-15}
       
       # Langfuse Tracing Configuration (optional - enable with --profile tracing)
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
@@ -84,6 +97,66 @@ services:
       LANGFUSE_ENABLED: ${LANGFUSE_ENABLED:-false}
     depends_on:
       qdrant:
+        condition: service_started
+    networks:
+      - sales-assistant-network
+    restart: unless-stopped
+
+  # Chat Service (Go gRPC API)
+  chat-service:
+    build:
+      context: ../../
+      dockerfile: docker/chat-service/Dockerfile
+    container_name: chat-service
+    command: ["/opt/chat-service/chat-service", "-c", "/etc/sales-assistant/chat-service.yaml"]
+    ports:
+      - "50051:50051"
+    volumes:
+      - ../generated/chat-service.docker.yaml:/etc/sales-assistant/chat-service.yaml:ro
+      - ../generated/db.password:/run/secrets/db.password:ro
+      - ../generated/jwt.secret:/run/secrets/jwt.secret:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      agent-service:
+        condition: service_started
+    networks:
+      - sales-assistant-network
+    restart: unless-stopped
+
+  # HTTP/JSON gateway for browser clients
+  envoy:
+    image: envoyproxy/envoy:v1.28.0
+    container_name: envoy
+    ports:
+      - "8080:8080"
+      - "9901:9901"
+    volumes:
+      - ./envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - ../../deploy/files/envoy/proto.pb:/etc/envoy/proto.pb:ro
+    depends_on:
+      chat-service:
+        condition: service_started
+    networks:
+      - sales-assistant-network
+    restart: unless-stopped
+
+  # Frontend (Vite dev server with HMR)
+  frontend:
+    image: node:20-alpine
+    container_name: frontend
+    working_dir: /app
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    environment:
+      VITE_API_URL: http://localhost:8080
+      VITE_WEB_PREVIEW: "true"
+    ports:
+      - "5173:5173"
+    volumes:
+      - ../../frontend:/app
+      - frontend_node_modules:/app/node_modules
+    depends_on:
+      envoy:
         condition: service_started
     networks:
       - sales-assistant-network
@@ -289,6 +362,8 @@ configs:
     file: ../../docker/db/postgresql.conf
 
 volumes:
+  frontend_node_modules:
+    driver: local
   qdrant_storage:
     driver: local
   langfuse_postgres_data:

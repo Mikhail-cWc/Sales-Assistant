@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 import time
@@ -6,6 +7,8 @@ from typing import Any, AsyncIterator, Optional
 import grpc
 import grpc.aio
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
+from langchain_openrouter import ChatOpenRouter
+from langfuse import Langfuse
 from langfuse.langchain import CallbackHandler as LangfuseCallbackHandler
 
 from api.gen.py.assistant.v1.agent import (
@@ -14,6 +17,7 @@ from api.gen.py.assistant.v1.agent import (
     agent_service_pb2_grpc,
 )
 
+from ..agent.graph import DEFAULT_BLOCK_MESSAGE, INPUT_BLOCK_MESSAGES, llm_classify_input
 from ..agent.security import SecurityGuard
 from ..integrations.wb import bind_wb_user_context, build_wb_user_context
 from ..models.message import MessageRole
@@ -32,17 +36,25 @@ class AgentServiceServicer(agent_service_pb2_grpc.AgentServiceServicer):
         langfuse_handler: Optional[LangfuseCallbackHandler] = None,
         wb_api_token: str = "",
         security_guard: Optional[SecurityGuard] = None,
+        classifier_llm: Optional[ChatOpenRouter] = None,
+        input_prompt_cfg: Optional[dict] = None,
+        langfuse_client: Optional[Langfuse] = None,
     ):
         self.agent = agent
         self.langfuse_handler = langfuse_handler
         self._wb_api_token = wb_api_token
         self._security_guard = security_guard
+        self._classifier_llm = classifier_llm
+        self._input_prompt_cfg = input_prompt_cfg
+        self._langfuse = langfuse_client
         logger.info("AgentServiceServicer initialized with LangGraph agent")
 
     async def _stream_agent_events(
         self,
         messages: list,
         config: dict,
+        *,
+        input_check_task: Optional[asyncio.Task] = None,
     ) -> AsyncIterator[agent_pb2.StreamEvent]:
         sources = []
         full_content = []
@@ -54,11 +66,21 @@ class AgentServiceServicer(agent_service_pb2_grpc.AgentServiceServicer):
             async for event in self.agent.astream_events(
                 {"messages": messages}, config=config, version="v2"
             ):
+                if input_check_task is not None and input_check_task.done():
+                    category = input_check_task.result()
+                    if category != "in_domain":
+                        msg = INPUT_BLOCK_MESSAGES.get(category, DEFAULT_BLOCK_MESSAGE)
+                        logger.warning("SecurityGuard [llm_input]: blocked mid-stream — category=%s", category)
+                        yield agent_pb2.StreamEvent(
+                            error=agent_pb2.ErrorEvent(code="INPUT_BLOCKED", message=msg)
+                        )
+                        return
+                    input_check_task = None
+
                 event_name = event["event"]
                 if event_name == "on_chat_model_stream":
                     chunk = event["data"]["chunk"]
                     if isinstance(chunk, AIMessageChunk):
-                        # reasoning_content (OpenRouter: DeepSeek R1, MiniMax M2, etc.)
                         reasoning = chunk.additional_kwargs.get("reasoning_content", "")
                         if reasoning:
                             yield agent_pb2.StreamEvent(
@@ -72,7 +94,6 @@ class AgentServiceServicer(agent_service_pb2_grpc.AgentServiceServicer):
                             )
                         elif isinstance(chunk.content, list):
                             for block in chunk.content:
-                                # Anthropic extended thinking format
                                 if block.get("type") == "thinking":
                                     yield agent_pb2.StreamEvent(
                                         thinking=agent_pb2.ThinkingChunkEvent(
@@ -119,6 +140,16 @@ class AgentServiceServicer(agent_service_pb2_grpc.AgentServiceServicer):
             )
             return
 
+        if input_check_task is not None:
+            category = await input_check_task
+            if category != "in_domain":
+                msg = INPUT_BLOCK_MESSAGES.get(category, DEFAULT_BLOCK_MESSAGE)
+                logger.warning("SecurityGuard [llm_input]: blocked post-stream — category=%s", category)
+                yield agent_pb2.StreamEvent(
+                    error=agent_pb2.ErrorEvent(code="INPUT_BLOCKED", message=msg)
+                )
+                return
+
         yield agent_pb2.StreamEvent(
             completion=agent_pb2.CompletionEvent(
                 full_text="".join(full_content),
@@ -130,6 +161,38 @@ class AgentServiceServicer(agent_service_pb2_grpc.AgentServiceServicer):
             )
         )
 
+
+    async def _traced_classify_input(
+        self, query: str, *, user_id: str = "", session_id: str = ""
+    ) -> str:
+        if not self._langfuse:
+            return await llm_classify_input(
+                self._classifier_llm, self._input_prompt_cfg, query
+            )
+
+        with self._langfuse.start_as_current_observation(
+            name="security_input_classify",
+            as_type="generation",
+            model=getattr(self._classifier_llm, "model_name", None),
+            input=query,
+            metadata={"user_id": user_id, "session_id": session_id},
+        ) as generation:
+            try:
+                category = await llm_classify_input(
+                    self._classifier_llm, self._input_prompt_cfg, query
+                )
+                generation.update(
+                    output=category,
+                    metadata={"user_id": user_id, "session_id": session_id, "blocked": category != "in_domain"},
+                )
+                return category
+            except Exception:
+                generation.update(
+                    output="in_domain",
+                    level="ERROR",
+                    status_message="classifier error, failing open",
+                )
+                return "in_domain"
 
     async def GenerateAnswer(
         self,
@@ -167,6 +230,16 @@ class AgentServiceServicer(agent_service_pb2_grpc.AgentServiceServicer):
                     )
                     return
 
+            input_check_task = None
+            if self._classifier_llm and self._input_prompt_cfg:
+                input_check_task = asyncio.create_task(
+                    self._traced_classify_input(
+                        request.query,
+                        user_id=request.user_id,
+                        session_id=request.session_id,
+                    )
+                )
+
             config = self._build_run_config(request)
             logger.info("Building agent messages...")
             messages = await self._build_agent_messages(request)
@@ -182,11 +255,15 @@ class AgentServiceServicer(agent_service_pb2_grpc.AgentServiceServicer):
             )
 
             if wb_user_context is None:
-                async for stream_event in self._stream_agent_events(messages, config):
+                async for stream_event in self._stream_agent_events(
+                    messages, config, input_check_task=input_check_task
+                ):
                     yield agent_service_pb2.GenerateAnswerResponse(event=stream_event)
             else:
                 with bind_wb_user_context(wb_user_context):
-                    async for stream_event in self._stream_agent_events(messages, config):
+                    async for stream_event in self._stream_agent_events(
+                        messages, config, input_check_task=input_check_task
+                    ):
                         yield agent_service_pb2.GenerateAnswerResponse(event=stream_event)
 
             logger.info("Completed GenerateAnswer")

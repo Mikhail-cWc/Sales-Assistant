@@ -1,95 +1,107 @@
 import React from "react";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { clsx } from "clsx";
-import { User, Bot } from "lucide-react";
 import type { Message } from "../../../app/types";
+import { AgentSteps } from "./AgentSteps";
+import { SourcesToggle } from "./SourcesToggle";
 
 interface MessageBubbleProps {
   message: Message;
 }
 
 export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
-  const isUser = message.role === "user";
-  const isError = message.isError;
-  const isStreaming = message.isStreaming;
+  const { role, content, isStreaming, isError, steps = [], sources = [] } = message;
 
-  const formatTime = (timestamp?: number) => {
-    if (!timestamp) return "";
-    return new Date(timestamp).toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
+  if (role === "user") {
+    return (
+      <div className="flex justify-end w-full">
+        <div className="bg-[#f5edf9] rounded-[14px_14px_3px_14px] px-[14px] py-[9px] max-w-[68%] text-[14px] leading-[1.6] text-gray-900 whitespace-pre-wrap break-words">
+          {content}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div
-      className={clsx(
-        "flex w-full mb-4",
-        isUser ? "justify-end" : "justify-start",
-      )}
-    >
-      <div
-        className={clsx(
-          "flex max-w-[85%] md:max-w-[75%] gap-2",
-          isUser ? "flex-row-reverse" : "flex-row",
-        )}
-      >
-        {/* Аватарка */}
-        <div
-          className={clsx(
-            "w-8 h-8 rounded-full flex items-center justify-center shrink-0 self-end",
-            isUser ? "bg-[#481173] text-white" : "bg-gray-200 text-gray-600",
-            isError && "bg-red-100 text-red-600",
-          )}
-        >
-          {isUser ? <User size={16} /> : <Bot size={16} />}
-        </div>
+    <div className="flex w-full">
+      <div className="flex flex-col gap-[6px] flex-1 min-w-0 max-w-[680px]">
+        {steps.length > 0 && <AgentSteps steps={steps} isStreaming={!!isStreaming} />}
 
-        {/* Пузырь сообщения */}
-        <div
-          className={clsx(
-            "px-3 py-2 rounded-2xl text-sm shadow-sm min-w-[80px] transition-all",
-            isUser
-              ? "bg-[#cb11ab] text-white rounded-tr-sm"
-              : "bg-white border border-gray-200 text-gray-800 rounded-tl-sm",
-            isError && "border-red-200 bg-red-50 text-red-800",
-          )}
-        >
-          <div className="flex flex-col gap-1">
-            {/* Состояние 1: Полная тишина от бэка (ждем первый байт) */}
-            {isStreaming &&
-            (!message.content || message.content.trim() === "") ? (
-              <div className="flex gap-1 h-5 items-center px-1">
-                <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
-                <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
-                <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"></span>
-              </div>
-            ) : (
-              <div
-                className={clsx(
-                  "prose prose-sm max-w-none break-words dark:prose-invert prose-p:m-0 prose-p:leading-snug",
-                  // Добавляем мигающий курсор в конце, пока идет загрузка
-                  message.isStreaming &&
-                    "after:content-['●'] after:ml-1 after:text-[#cb11ab] after:animate-pulse",
-                )}
-              >
-                <ReactMarkdown>{message.content}</ReactMarkdown>
-              </div>
-            )}
-
-            {/* Время */}
-            <div className="flex justify-end">
-              <span
-                className={clsx(
-                  "text-[10px] leading-none pt-1",
-                  isUser ? "text-purple-200" : "text-gray-400",
-                )}
-              >
-                {formatTime(message.timestamp)}
-              </span>
-            </div>
+        {/* Typing indicator */}
+        {isStreaming && (!content || content.trim() === "") && (
+          <div className="flex gap-[5px] h-6 items-center">
+            <span
+              className="w-2 h-2 rounded-full animate-bounce"
+              style={{ backgroundColor: "#cb11ab", animationDelay: "-0.3s", opacity: 0.7 }}
+            />
+            <span
+              className="w-2 h-2 rounded-full animate-bounce"
+              style={{ backgroundColor: "#cb11ab", animationDelay: "-0.15s", opacity: 0.7 }}
+            />
+            <span
+              className="w-2 h-2 rounded-full animate-bounce"
+              style={{ backgroundColor: "#cb11ab", opacity: 0.7 }}
+            />
           </div>
-        </div>
+        )}
+
+        {content && (
+          <div
+            style={{ fontSize: "14px" }}
+            className={clsx(
+              "prose prose-sm max-w-none text-gray-800 break-words",
+              "prose-p:mt-0 prose-p:mb-[10px] prose-p:leading-relaxed last:prose-p:mb-0",
+              "prose-headings:mt-3 prose-headings:mb-1",
+              "prose-li:my-0.5",
+              "prose-code:before:content-none prose-code:after:content-none",
+              "prose-table:text-[12px] prose-th:bg-gray-50 prose-th:font-semibold",
+              isStreaming && "after:content-['▋'] after:ml-0.5 after:text-[#cb11ab] after:text-[0.7em] after:animate-pulse after:align-middle",
+            )}
+          >
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={{
+                code({ className, children, ...props }) {
+                  const isBlock = className?.includes("language-");
+                  return isBlock ? (
+                    <pre className="bg-gray-100 rounded-md p-3 overflow-x-auto text-[12px] my-2">
+                      <code className={clsx("font-mono", className)} {...props}>{children}</code>
+                    </pre>
+                  ) : (
+                    <code className="bg-gray-100 rounded px-1 py-0.5 text-[12px] font-mono" {...props}>
+                      {children}
+                    </code>
+                  );
+                },
+                table({ children }) {
+                  return (
+                    <div className="overflow-x-auto my-2">
+                      <table className="min-w-full border-collapse border border-gray-200 text-[12px]">{children}</table>
+                    </div>
+                  );
+                },
+                th({ children }) {
+                  return <th className="border border-gray-200 px-3 py-1.5 text-left bg-gray-50">{children}</th>;
+                },
+                td({ children }) {
+                  return <td className="border border-gray-200 px-3 py-1.5">{children}</td>;
+                },
+              }}
+            >
+              {content}
+            </ReactMarkdown>
+          </div>
+        )}
+
+        {sources.length > 0 && <SourcesToggle sources={sources} />}
+
+        {isError && (
+          <div className="flex items-center gap-2 text-[12px] text-red-500 bg-red-50 rounded-lg px-3 py-2">
+            <span>⚠</span>
+            <span>Ошибка. Попробуйте ещё раз.</span>
+          </div>
+        )}
       </div>
     </div>
   );

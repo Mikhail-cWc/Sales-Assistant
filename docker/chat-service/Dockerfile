@@ -1,14 +1,24 @@
-FROM cr.yandex/mirror/ubuntu:latest
+FROM golang:1.24.7-bookworm AS build
 
-RUN apt-get update && apt-get install -y curl wget ca-certificates
+WORKDIR /src/go
 
-RUN mkdir -p ~/.postgresql && \
-    wget "https://storage.yandexcloud.net/cloud-certs/CA.pem" \
-        --output-document ~/.postgresql/root.crt && \
-    chmod 0600 ~/.postgresql/root.crt
+COPY go/go.mod go/go.sum ./
+RUN go mod download
 
-COPY chat-service /opt/chat-service/chat-service
-COPY migrations /opt/chat-service/migrations
+COPY go ./
+RUN CGO_ENABLED=0 GOOS=linux go build -o /out/chat-service ./cmd/chat-service
+
+FROM debian:bookworm-slim
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/chat-service
 
+COPY --from=build /out/chat-service /opt/chat-service/chat-service
+COPY database/migrations /opt/chat-service/migrations
+
+EXPOSE 50051
+
+CMD ["/opt/chat-service/chat-service", "-c", "/etc/sales-assistant/chat-service.yaml"]

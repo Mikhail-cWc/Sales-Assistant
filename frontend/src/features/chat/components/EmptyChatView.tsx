@@ -1,100 +1,63 @@
 import React, { useState } from "react";
 import { SendHorizontal } from "lucide-react";
 import { useChatStore } from "../../../app/store";
-
-const SUGGESTIONS = [
-  { icon: "📦", text: "Где посмотреть поставки товаров?" },
-  { icon: "📊", text: "Покажи мне аналитику по моим карточкам" },
-  { icon: "⭐", text: "Как настроить автоответ на отзывы?" },
-  { icon: "🔥", text: "Какие товары сейчас самые популярные?" },
-];
+import { ActionCards } from "./ActionCards";
 
 export const EmptyChatView: React.FC = () => {
   const [input, setInput] = useState("");
-  const [isStarting, setIsStarting] = useState(false);
-  const { createChat, sendMessage } = useChatStore();
+  const { createChat, sendMessage, isSending } = useChatStore();
 
-  const handleStartChat = async (text: string) => {
-    if (!text.trim() || isStarting) return;
-    
-    setIsStarting(true);
-    try {
-      await createChat();
-      await sendMessage(text);
-    } finally {
-      setIsStarting(false);
-    }
+  const handleSend = async () => {
+    if (!input.trim() || isSending) return;
+    const text = input;
+    setInput("");
+    await createChat();
+    await sendMessage(text);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      handleStartChat(input);
+      handleSend();
     }
   };
 
   return (
-    <div className="flex-1 flex flex-col items-center bg-gray-50 p-4 overflow-y-auto">
-      <div className="flex-1 flex flex-col justify-center items-center w-full max-w-3xl mx-auto min-h-min py-8">
-        
-        {/* Main welcome block */}
-        <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 max-w-xl w-full text-center mb-10">
-          <h1 className="text-2xl font-bold text-gray-800 mb-3">
-            AI Assistant
-          </h1>
-          <p className="text-gray-500 mb-5 text-sm">
-            Ваш персональный помощник готов к работе.
-          </p>
-          <div className="bg-blue-50/60 text-blue-500 text-sm py-2 px-6 rounded-lg inline-block font-medium">
-            Выберите чат слева или создайте новый
-          </div>
-        </div>
+    <div className="flex-1 flex flex-col justify-center bg-[#fafafa] overflow-hidden view-enter">
+      <div className="flex flex-col items-center w-full px-4" style={{ paddingTop: 20, paddingBottom: 32 }}>
 
-        {/* Suggestions Title */}
-        <p className="text-sm text-gray-400 mb-4">Или выберите, что вас интересует:</p>
-
-        {/* Suggestions Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full mb-8 max-w-3xl">
-          {SUGGESTIONS.map((s, idx) => (
-             <button
-              key={idx}
-              onClick={() => handleStartChat(s.text)}
-              disabled={isStarting}
-              className="bg-white border border-gray-100 p-5 rounded-xl text-left hover:border-gray-300 hover:shadow-sm transition-all flex items-start gap-4 disabled:opacity-50 disabled:cursor-not-allowed group shadow-sm"
-            >
-              <span className="text-xl leading-tight">{s.icon}</span>
-              <span className="text-sm text-gray-700 group-hover:text-gray-900 leading-snug">{s.text}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Bottom Input Block */}
-      <div className="w-full max-w-3xl mx-auto bg-white border border-gray-200 rounded-2xl p-2 flex items-end gap-2 focus-within:ring-2 focus-within:ring-[#cb11ab]/20 focus-within:border-[#cb11ab] transition-all shadow-sm">
-        <textarea
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="Напишите сообщение..."
-          disabled={isStarting}
-          className="flex-1 bg-transparent border-none resize-none focus:ring-0 text-sm max-h-32 min-h-[24px] py-3 px-4 outline-none text-gray-800 placeholder:text-gray-400 disabled:opacity-50"
-          rows={1}
-          style={{ height: "auto", minHeight: "44px" }}
-        />
-        <button
-          onClick={() => handleStartChat(input)}
-          disabled={!input.trim() || isStarting}
-          className="p-2.5 rounded-xl bg-[#cb11ab] text-white hover:bg-[#481173] disabled:opacity-50 disabled:cursor-not-allowed transition-colors mb-0.5 shrink-0"
-        >
-          <SendHorizontal size={20} />
-        </button>
-      </div>
-      
-      {/* Footer Note */}
-      <div className="text-center mt-4 mb-2 w-full max-w-3xl mx-auto">
-        <p className="text-xs text-gray-400">
-          AI может допускать ошибки. Проверяйте важную информацию.
+        {/* Action cards carousel */}
+        <p className="text-[10.5px] font-semibold tracking-[0.08em] text-[#b0b8c4] uppercase mb-[12px]">
+          Попробуйте спросить
         </p>
+        <ActionCards />
+
+        <div className="h-[20px]" />
+
+        {/* Input */}
+        <div className="w-full max-w-[680px]">
+          <div className="bg-white border-[1.5px] border-[#e5e7eb] rounded-[14px] p-[10px_12px] flex items-end gap-2 focus-within:border-[#cb11ab] focus-within:shadow-[0_0_0_3px_rgba(203,17,171,0.08)] transition-all">
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Спросите что-нибудь..."
+              rows={1}
+              className="flex-1 bg-transparent border-none resize-none outline-none text-[13px] text-gray-800 placeholder:text-gray-400 max-h-32"
+              style={{ minHeight: "36px" }}
+            />
+            <button
+              onClick={handleSend}
+              disabled={!input.trim() || isSending}
+              className="w-8 h-8 rounded-[8px] bg-gradient-to-br from-[#cb11ab] to-[#481173] text-white flex items-center justify-center disabled:opacity-30 flex-shrink-0 self-end transition-opacity"
+            >
+              <SendHorizontal size={15} />
+            </button>
+          </div>
+          <p className="text-[11px] text-[#b0b8c4] text-center mt-[8px]">
+            AI может допускать ошибки — проверяйте важные данные
+          </p>
+        </div>
       </div>
     </div>
   );

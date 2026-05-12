@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { apiClient } from "../shared/api/client";
 import { authApi } from "../shared/api/auth";
-import type { Message, ChatPreview, User, LoginCredentials, RegisterCredentials } from "./types";
+import type { Message, ChatPreview, User, LoginCredentials, RegisterCredentials, Source, StreamStep } from "./types";
 
 /**
  * Структуры описывают ответы, которые мы ожидаем от backend 
@@ -31,11 +31,51 @@ interface ApiCreateDialogResponse {
 
 interface StreamChunk {
   chunk?: string;
+  status?: string;
+  event?: {
+    thinking?: {
+      content?: string;
+    };
+    textChunk?: {
+      content?: string;
+    };
+    toolStart?: {
+      toolName?: string;
+    };
+    toolEnd?: {
+      toolName?: string;
+      success?: boolean;
+    };
+    error?: {
+      message?: string;
+    };
+    completion?: {
+      fullText?: string;
+      metadata?: {
+        sourceUrls?: string[];
+      };
+    };
+  };
   completeMessage?: {
     messageId: string;
+    id?: string;
     messageType: string;
+    content?: string;
+    sourceUrls?: string[];
+    sources?: Source[];
   };
 }
+
+const sourceUrlsToSources = (urls: string[] = []): Source[] =>
+  urls.map((url) => {
+    let label = url;
+    try {
+      label = new URL(url).hostname;
+    } catch {
+      // Keep the raw URL when it is not parseable by the browser URL API.
+    }
+    return { label, url };
+  });
 
 /**
  * Структура состояния хранилища
@@ -56,6 +96,7 @@ interface ChatState {
   loadChats: () => Promise<void>;
   selectChat: (chatId: string) => Promise<void>;
   createChat: () => Promise<void>;
+  goHome: () => void;
   deleteChat: (chatId: string) => Promise<void>;
   sendMessage: (content: string) => Promise<void>;
 
@@ -63,7 +104,7 @@ interface ChatState {
   login: (credentials: LoginCredentials) => Promise<void>;
   register: (credentials: RegisterCredentials) => Promise<void>;
   logout: () => void;
-  checkAuth: () => void;        // проверка токена при загрузке
+  checkAuth: () => Promise<void>;
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -175,6 +216,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
   /**
    * Создание нового пустого чата
    */
+  goHome: () => {
+    set({ currentChatId: null, messages: [] });
+  },
+
   createChat: async () => {
     try {
       const newChatData = await apiClient.post<ApiCreateDialogResponse>(
@@ -230,8 +275,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
    * Отправка сообщения и обработка потокового ответа
    */
   sendMessage: async (content) => {
-    const { currentChatId } = get();
-    if (!currentChatId) return;
+    const { currentChatId, isSending } = get();
+    if (!currentChatId || isSending) return;
 
     // Создаём сообщение
     const userMsg: Message = {
@@ -249,6 +294,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       content: "",
       timestamp: Date.now() + 1,
       isStreaming: true,
+      steps: [],
+      sources: [],
     };
 
     set((state) => ({
@@ -270,8 +317,38 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
       // Читаем поток
       for await (const chunk of stream as AsyncIterable<StreamChunk>) {
+        const event = chunk.event;
+        const status =
+          chunk.status ||
+          (event?.thinking ? "Анализ запроса" : undefined) ||
+          event?.toolStart?.toolName ||
+          (event?.toolEnd?.toolName
+            ? `${event.toolEnd.toolName}: ${event.toolEnd.success === false ? "ошибка" : "готово"}`
+            : undefined);
+        const textChunk = chunk.chunk || event?.textChunk?.content;
+        const completionSources = event?.completion?.metadata?.sourceUrls;
+
+        // Новый шаг агента — помечаем предыдущий done, добавляем активный
+        if (status) {
+          set((state) => {
+            const currentMessages = [...state.messages];
+            const idx = currentMessages.findIndex((m) => m.id === activeBotId);
+            if (idx === -1) return state;
+            const msg = { ...currentMessages[idx] };
+            const currentSteps = msg.steps || [];
+            const lastStep = currentSteps[currentSteps.length - 1];
+            if (lastStep && !lastStep.done && lastStep.text === status) return state;
+            const prevSteps: StreamStep[] = (msg.steps || []).map((s) =>
+              !s.done ? { ...s, done: true } : s
+            );
+            msg.steps = [...prevSteps, { text: status, done: false }];
+            currentMessages[idx] = msg;
+            return { messages: currentMessages };
+          });
+        }
+
         // Если в чанке есть текст дописываем его в наше пустое сообщение
-        if (chunk.chunk && chunk.chunk.length > 0) {
+        if (textChunk && textChunk.length > 0) {
           set((state) => {
             const currentMessages = [...state.messages];
             const targetMsgIndex = currentMessages.findIndex(
@@ -282,11 +359,50 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
             const targetMsg = { ...currentMessages[targetMsgIndex] };
 
-            targetMsg.content = (targetMsg.content || "") + chunk.chunk;
+            targetMsg.content = (targetMsg.content || "") + textChunk;
 
             currentMessages[targetMsgIndex] = targetMsg;
             return { messages: currentMessages };
           });
+        }
+
+        if (event?.completion) {
+          set((state) => {
+            const currentMessages = [...state.messages];
+            const targetMsgIndex = currentMessages.findIndex(
+              (m) => m.id === activeBotId,
+            );
+
+            if (targetMsgIndex === -1) return state;
+
+            const targetMsg = { ...currentMessages[targetMsgIndex] };
+            if (!targetMsg.content && event.completion?.fullText) {
+              targetMsg.content = event.completion.fullText;
+            }
+            targetMsg.sources = sourceUrlsToSources(completionSources);
+            targetMsg.steps = (targetMsg.steps || []).map((s) => ({ ...s, done: true }));
+
+            currentMessages[targetMsgIndex] = targetMsg;
+            return { messages: currentMessages };
+          });
+        }
+
+        if (event?.error) {
+          const isModerated = event.error.code === "INPUT_BLOCKED";
+          set((state) => ({
+            messages: state.messages.map((m) =>
+              m.id === activeBotId
+                ? {
+                    ...m,
+                    isStreaming: false,
+                    isError: true,
+                    content: isModerated
+                      ? (event.error?.message || "Запрос заблокирован модерацией")
+                      : (m.content || event.error?.message || "Ошибка отправки"),
+                  }
+                : m,
+            ),
+          }));
         }
 
         // Если пришёл объект финализации прекращаем стриминг и сохраняем реальный ID
@@ -303,20 +419,23 @@ export const useChatStore = create<ChatState>((set, get) => ({
             if (targetMsgIndex === -1) return state;
 
             const targetMsg = { ...currentMessages[targetMsgIndex] };
-            targetMsg.id = chunk.completeMessage!.messageId; // Меняем временный ID на постоянный
-
+            targetMsg.id = chunk.completeMessage!.messageId || chunk.completeMessage!.id || targetMsg.id;
+            targetMsg.content = chunk.completeMessage!.content || targetMsg.content;
             targetMsg.isStreaming = false;
+            targetMsg.steps = (targetMsg.steps || []).map((s) => ({ ...s, done: true }));
+            targetMsg.sources =
+              chunk.completeMessage!.sources ??
+              sourceUrlsToSources(chunk.completeMessage!.sourceUrls);
 
             currentMessages[targetMsgIndex] = targetMsg;
             return { messages: currentMessages };
           });
 
-          activeBotId = chunk.completeMessage.messageId; // Обновляем ID для поиска в следующих итерациях
+          activeBotId = chunk.completeMessage.messageId || chunk.completeMessage.id || activeBotId; // Обновляем ID для поиска в следующих итерациях
         }
       }
     } catch (error) {
       console.error("Stream error:", error);
-      // При ошибке помечаем сообщение как ошибочное
       set((state) => ({
         messages: state.messages.map((m) =>
           m.id === activeBotId
@@ -328,7 +447,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
               }
             : m,
         ),
-        isSending: false,
       }));
     } finally {
       set({ isSending: false });
@@ -347,8 +465,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const response = await authApi.login(credentials);
       console.log('[AUTH] Login response:', response);
 
-      // Сохраняем токен в localStorage
+      // Сохраняем токен и имя пользователя в localStorage
       localStorage.setItem("auth_token", response.token);
+      localStorage.setItem("auth_username", credentials.username);
       console.log('[AUTH] Token saved to localStorage');
 
       // Сохраняем данные пользователя
@@ -375,8 +494,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const response = await authApi.register(credentials);
       console.log('[AUTH] Register response:', response);
 
-      // Сохраняем токен в localStorage
+      // Сохраняем токен и имя пользователя в localStorage
       localStorage.setItem("auth_token", response.token);
+      localStorage.setItem("auth_username", credentials.username);
       console.log('[AUTH] Token saved to localStorage');
 
       // Сохраняем данные пользователя
@@ -397,10 +517,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
    * Выход пользователя
    */
   logout: () => {
-    // Удаляем токен
     localStorage.removeItem("auth_token");
-    
-    // Сбрасываем состояние
+    localStorage.removeItem("auth_username");
+
     set({
       isAuthenticated: false,
       user: null,
@@ -413,26 +532,33 @@ export const useChatStore = create<ChatState>((set, get) => ({
   /**
    * Проверка токена при загрузке приложения
    */
-  checkAuth: () => {
+  checkAuth: async () => {
     const token = localStorage.getItem("auth_token");
     const currentState = get();
-    
-    // Если уже авторизован, не делаем ничего
+
     if (currentState.isAuthenticated && currentState.user) {
       set({ isLoadingAuth: false });
       return;
     }
-    
-    if (token) {
-      // Токен есть - считаем пользователя авторизованным
-      // Здесь можно добавить валидацию токена через API
-      set({ 
-        isAuthenticated: true, 
-        user: { username: "User" }, // TODO: получить из токена или API
-        isLoadingAuth: false 
-      });
-    } else {
+
+    if (!token) {
       set({ isAuthenticated: false, isLoadingAuth: false });
+      return;
+    }
+
+    const savedUsername = localStorage.getItem("auth_username") || "Пользователь";
+    set({
+      isAuthenticated: true,
+      user: { username: savedUsername },
+      isLoadingAuth: false,
+    });
+
+    try {
+      await apiClient.get("/v1/chat/dialogs?page_size=1");
+    } catch {
+      localStorage.removeItem("auth_token");
+      localStorage.removeItem("auth_username");
+      set({ isAuthenticated: false, user: null, isLoadingAuth: false });
     }
   },
 }));
