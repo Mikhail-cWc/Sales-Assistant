@@ -1,0 +1,29 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@keyframes marquee-left {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes marquee-right {
+  0%   { transform: translateX(-50%); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes spin-step {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes view-in {
+  from { transform: translateY(20px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+.animate-marquee-left  { animation: marquee-left  40s linear infinite; will-change: transform; }
+.animate-marquee-right { animation: marquee-right 50s linear infinite; will-change: transform; }
+.animate-spin-step     { animation: spin-step 0.7s linear infinite; }
+.view-enter            { animation: view-in 0.5s cubic-bezier(.4,0,.2,1) forwards; }
+
+.animate-marquee-left:hover,
+.animate-marquee-right:hover { animation-play-state: paused; }

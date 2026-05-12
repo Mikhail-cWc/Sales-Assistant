@@ -2,12 +2,13 @@ import logging
 
 import grpc.aio
 from langchain_openrouter import ChatOpenRouter
+from langfuse import Langfuse
 from langfuse.langchain import CallbackHandler as LangfuseCallbackHandler
 from langgraph.checkpoint.memory import InMemorySaver
 
 from api.gen.py.assistant.v1.agent import agent_service_pb2_grpc
 
-from ..agent.graph import create_sales_assistant_agent
+from ..agent.graph import create_sales_assistant_agent, load_classifier_prompts
 from ..agent.security import SecurityGuard
 from ..agent.tools.analytics import create_analytics_tool
 from ..agent.tools.product_search import create_product_search_tool
@@ -107,29 +108,39 @@ async def create_grpc_server(config: Config) -> grpc.aio.Server:
     classifier_llm = None
     if config.security.enabled:
         security_guard = SecurityGuard(config.security)
-        classifier_llm = ChatOpenRouter(
-            model=config.security.classifier_model,
-            api_key=config.security.classifier_api_key,
-            base_url=config.security.classifier_base_url,
-            timeout=config.security.classifier_timeout,
-            max_retries=2,
-            streaming=False,
-        )
-        logger.info(
-            "Security classifier LLM initialized (model=%s)",
-            config.security.classifier_model,
-        )
+        if config.security.classifier_model == config.llm.model:
+            classifier_llm = llm
+            logger.info("Security classifier reusing main LLM instance (model=%s)", config.llm.model)
+        else:
+            classifier_llm = ChatOpenRouter(
+                model=config.security.classifier_model,
+                api_key=config.security.classifier_api_key,
+                base_url=config.security.classifier_base_url,
+                timeout=config.security.classifier_timeout,
+                max_retries=2,
+                streaming=False,
+            )
+            logger.info(
+                "Security classifier LLM initialized (model=%s)",
+                config.security.classifier_model,
+            )
 
     agent = create_sales_assistant_agent(
         llm,
         tools,
         SYSTEM_PROMPT,
         checkpointer=graph_checkpointer,
-        classifier_llm=classifier_llm,
     )
 
+    input_prompt_cfg = None
+    if config.security.enabled and classifier_llm:
+        prompts = load_classifier_prompts()
+        input_prompt_cfg = prompts["input_classifier"]
+
     langfuse_handler = None
+    langfuse_client = None
     if config.langfuse.enabled:
+        langfuse_client = Langfuse()
         langfuse_handler = LangfuseCallbackHandler()
         logger.info("Langfuse callback handler initialized")
 
@@ -140,6 +151,9 @@ async def create_grpc_server(config: Config) -> grpc.aio.Server:
         langfuse_handler,
         wb_api_token=config.wb_integration.api_token if config.wb_integration.enabled else "",
         security_guard=security_guard,
+        classifier_llm=classifier_llm,
+        input_prompt_cfg=input_prompt_cfg,
+        langfuse_client=langfuse_client,
     )
     agent_service_pb2_grpc.add_AgentServiceServicer_to_server(agent_service, server)
     setattr(server, "_wb_service_factory", wb_service_factory)
