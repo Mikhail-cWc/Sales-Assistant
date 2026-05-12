@@ -12,8 +12,6 @@ function App() {
   const { currentChatId } = useChatStore();
   const [isLoginView, setIsLoginView] = useState(true);
 
-  console.log('[APP] Render:', { isAuthenticated, isLoadingAuth, currentChatId });
-
   // При логауте сбрасываем состояние на форму входа
   useEffect(() => {
     if (!isAuthenticated && !isLoadingAuth) {
@@ -35,7 +33,6 @@ function App() {
 
   // Если не авторизован - показываем форму входа/регистрации
   if (!isAuthenticated) {
-    console.log('[APP] Showing auth forms');
     return isLoginView ? (
       <LoginForm onSwitchToRegister={() => setIsLoginView(false)} />
     ) : (
@@ -43,19 +40,21 @@ function App() {
     );
   }
 
-  // Если авторизован - показываем основной интерфейс
-  console.log('[APP] Showing main app');
   return (
     <div className="flex h-screen w-screen bg-white overflow-hidden text-gray-900 font-sans">
       {/* Сайдбар */}
       <Sidebar />
 
       {/* Основная область */}
-      <main className="flex-1 flex flex-col relative h-full">
+      <main className="flex-1 flex flex-col h-full overflow-hidden">
         {currentChatId ? (
-          <ChatWindow />
+          <div key="chat" className="flex-1 flex flex-col h-full view-enter">
+            <ChatWindow />
+          </div>
         ) : (
-          <EmptyChatView />
+          <div key="empty" className="flex-1 flex flex-col h-full">
+            <EmptyChatView />
+          </div>
         )}
       </main>
     </div>

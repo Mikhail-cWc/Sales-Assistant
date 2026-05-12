@@ -20,7 +20,12 @@ import (
 )
 
 func main() {
-	conn, err := grpc.Dial("localhost:60051", grpc.WithTransportCredentials(insecure.NewCredentials()))
+	addr := os.Getenv("CHAT_SERVICE_ADDR")
+	if addr == "" {
+		addr = "localhost:50051"
+	}
+
+	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		log.Fatalf("Failed to connect to chat service: %v", err)
 	}
@@ -153,9 +158,9 @@ func sendMessage(client chat.ChatServiceClient, ctx context.Context, dialogID, c
 	}
 
 	const (
-		dimGray  = "\x1b[2;90m"
-		reset    = "\x1b[0m"
-		bold     = "\x1b[1m"
+		dimGray = "\x1b[2;90m"
+		reset   = "\x1b[0m"
+		bold    = "\x1b[1m"
 	)
 
 	for {

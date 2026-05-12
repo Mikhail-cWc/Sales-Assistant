@@ -1,7 +1,15 @@
 
-/**
- * Представляет отдельное сообщение в диалоге
- */
+export interface StreamStep {
+  text: string;
+  done: boolean;
+}
+
+export interface Source {
+  label: string;
+  url: string;
+  emoji?: string;
+}
+
 export interface Message {
   id: string;
   role: "user" | "bot";
@@ -9,6 +17,8 @@ export interface Message {
   timestamp: number;
   isStreaming?: boolean;
   isError?: boolean;
+  steps?: StreamStep[];
+  sources?: Source[];
 }
 
 /**
