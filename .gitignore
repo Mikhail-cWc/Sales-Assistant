@@ -7,6 +7,10 @@ NOTES
 .DS_Store
 .claude
 .agent
+.superpowers
+.playwright-mcp
+.playwright-cli
+
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

@@ -75,15 +75,17 @@ func TestChatService(t *testing.T) {
 	_, err = db.ExecContext(ctx, "TRUNCATE TABLE messages CASCADE")
 	require.NoError(t, err)
 
+	mockAgentAddr := getEnv("CHAT_TEST_AGENT_ADDRESS", "127.0.0.1:50053")
+
 	// Start mock agent server
-	mockAgentServer, err := StartMockAgentServer(ctx, "localhost:50052")
+	mockAgentServer, err := StartMockAgentServer(ctx, mockAgentAddr)
 	require.NoError(t, err)
 	defer mockAgentServer.Stop()
 
 	logger := zap.NewNop().Sugar()
 	auth := NewAuthConfig("test-secret-key")
 
-	service := NewService(db, grpcutil.GRPCConfig{Address: "localhost:50052"}, logger, 0, auth)
+	service := NewService(db, grpcutil.GRPCConfig{Address: mockAgentAddr}, logger, 0, auth)
 
 	t.Run("CreateDialog", func(t *testing.T) {
 		testCreateDialog(t, ctx, service)
@@ -101,9 +103,8 @@ func TestChatService(t *testing.T) {
 		testDeleteDialog(t, ctx, service)
 	})
 
-	agentAddr := getEnv("AGENT_SERVICE_ADDRESS", "localhost:50052")
-	if conn, err := net.DialTimeout("tcp", agentAddr, 2*time.Second); err != nil {
-		t.Logf("Skipping agent-dependent tests: agent service not available at %s", agentAddr)
+	if conn, err := net.DialTimeout("tcp", mockAgentAddr, 2*time.Second); err != nil {
+		t.Logf("Skipping agent-dependent tests: mock agent service not available at %s", mockAgentAddr)
 	} else {
 		conn.Close()
 		t.Run("SendMessage", func(t *testing.T) {
@@ -114,8 +115,9 @@ func TestChatService(t *testing.T) {
 			testListMessages(t, ctx, service, db)
 		})
 
-	t.Run("ListMessagesWithPagination", func(t *testing.T) {
-		testListMessagesWithPagination(t, ctx, service, db)
+		t.Run("ListMessagesWithPagination", func(t *testing.T) {
+			testListMessagesWithPagination(t, ctx, service, db)
+		})
 
 		t.Run("UnauthorizedAccess", func(t *testing.T) {
 			testUnauthorizedAccess(t, ctx, service)
@@ -124,7 +126,7 @@ func TestChatService(t *testing.T) {
 		t.Run("UserIsolation", func(t *testing.T) {
 			testUserIsolation(t, ctx, service, db)
 		})
-	})
+	}
 }
 
 func testCreateDialog(t *testing.T, ctx context.Context, service *Service) {
