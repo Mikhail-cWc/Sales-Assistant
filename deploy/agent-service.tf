@@ -216,6 +216,46 @@ resource "kubernetes_deployment" "agent-service-k8s-agent-service-deployment" {
           }
 
           env {
+            name = "WB_INTEGRATION_ENABLED"
+            value_from {
+              config_map_key_ref {
+                name = kubernetes_config_map.agent-service_config.metadata.0.name
+                key  = "wb-enabled"
+              }
+            }
+          }
+
+          env {
+            name = "WB_SOURCE_MODE"
+            value_from {
+              config_map_key_ref {
+                name = kubernetes_config_map.agent-service_config.metadata.0.name
+                key  = "wb-source-mode"
+              }
+            }
+          }
+          
+          env {
+            name = "SECURITY_CLASSIFIER_TIMEOUT"
+            value_from {
+              config_map_key_ref {
+                name = kubernetes_config_map.agent-service_config.metadata.0.name
+                key  = "security-classifier-timeout"
+              }
+            }
+          }
+          
+          env {
+            name = "SECURITY_CLASSIFIER_MODEL"
+            value_from {
+              config_map_key_ref {
+                name = kubernetes_config_map.agent-service_config.metadata.0.name
+                key  = "security-classifier-model"
+              }
+            }
+          }
+
+          env {
             name = "LANGFUSE_ENABLED"
             value = var.agent_config.langfuse_enabled
           }
@@ -261,12 +301,18 @@ resource "kubernetes_config_map" "agent-service_config" {
     "embeddings-timeout"     = var.agent_embeddings.timeout
     "embeddings-max-retries" = var.agent_embeddings.max_retries
     "embeddings-vector-size" = var.agent_embeddings.vector_size
-    "agent-default-top-k"      = var.agent_config.default_top_k
-    "agent-cache-enabled"      = var.agent_config.cache_enabled
-    "agent-cache-threshold"    = var.agent_config.cache_threshold
+    "agent-default-top-k"    = var.agent_config.default_top_k
+    "agent-cache-enabled"    = var.agent_config.cache_enabled
+    "agent-cache-threshold"  = var.agent_config.cache_threshold
     "grpc-max-workers"       = var.agent_config.grpc_max_workers
     "langfuse-base-url"      = var.agent_config.langfuse_base_url
     "langfuse-enabled"       = var.agent_config.langfuse_enabled
+
+    "wb-enabled"     = var.agent_wb.enabled
+    "wb-source-mode" = var.agent_wb.source_mode
+
+    "security-classifier-timeout" = var.agent_security_classifier.timeout
+    "security-classifier-model" = var.agent_security_classifier.model
   }
 }
 

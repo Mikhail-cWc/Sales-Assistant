@@ -18,15 +18,15 @@ agent = {
 }
 
 versions = {
-  chat-service = "20260218171157"
-  agent-service  = "20260218171411"
+  chat-service = "20260513151515"
+  agent-service  = "20260513151116"
 }
 
 agent_llm = {
   api_key     = ""
   model       = "google/gemini-2.5-flash-lite"
   base_url    = "https://openrouter.ai/api/v1"
-  timeout     = "60"
+  timeout     = "60000"
   max_retries = "3"
 }
 
@@ -34,7 +34,7 @@ agent_embeddings = {
   api_key     = ""
   model       = "baai/bge-m3"
   base_url    = "https://openrouter.ai/api/v1"
-  timeout     = "60"
+  timeout     = "60000"
   max_retries = "3"
   vector_size = "1024"
 }

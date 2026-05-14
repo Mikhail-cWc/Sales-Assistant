@@ -38,7 +38,7 @@ static_resources:
             typed_config:
               "@type": type.googleapis.com/envoy.extensions.filters.http.grpc_json_transcoder.v3.GrpcJsonTranscoder
               proto_descriptor: "/etc/envoy/proto.pb"
-              services: ["assistant.v1.chat.ChatService"]
+              services: ["assistant.v1.chat.ChatService", "assistant.v1.user.UserService", "assistant.v1.agent.AgentService"]
               print_options:
                 add_whitespace: false
                 always_print_primitive_fields: true

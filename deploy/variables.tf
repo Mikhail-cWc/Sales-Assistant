@@ -78,7 +78,7 @@ variable "agent_llm" {
   })
   default = {
     api_key     = ""
-    model       = "google/gemini-2.5-flash-lite"
+    model       = "minimax/minimax-m2.7"
     base_url    = "https://openrouter.ai/api/v1"
     timeout     = "60"
     max_retries = "3"
@@ -129,6 +129,28 @@ variable "agent_config" {
     grpc_max_workers   = "10"
     langfuse_base_url   = "http://158.160.211.47:3000"
     langfuse_enabled    = "true"
+  }
+}
+
+variable "agent_wb" {
+  type = object({
+    enabled = string
+    source_mode = string
+  })
+  default = {
+    enabled = "true"
+    source_mode = "synthetic"
+  }
+}
+
+variable "agent_security_classifier" {
+  type = object({
+    timeout = string
+    model = string
+  })
+  default = {
+    timeout = "15000"
+    model = "minimax/minimax-m2.7"
   }
 }
 
