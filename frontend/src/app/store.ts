@@ -48,6 +48,7 @@ interface StreamChunk {
     };
     error?: {
       message?: string;
+      code?: string;
     };
     completion?: {
       fullText?: string;

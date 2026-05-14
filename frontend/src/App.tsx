@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Sidebar } from "./features/sidebar/components/Sidebar";
 import { ChatWindow } from "./features/chat/components/ChatWindow";
 import { EmptyChatView } from "./features/chat/components/EmptyChatView";
@@ -7,19 +7,37 @@ import { RegisterForm } from "./features/auth/components/RegisterForm";
 import { useAuth } from "./features/auth/hooks/useAuth";
 import { useChatStore } from "./app/store";
 
+const NARROW_THRESHOLD = 480;
+
 function App() {
   const { isAuthenticated, isLoadingAuth } = useAuth();
   const { currentChatId } = useChatStore();
   const [isLoginView, setIsLoginView] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  // При логауте сбрасываем состояние на форму входа
   useEffect(() => {
     if (!isAuthenticated && !isLoadingAuth) {
       setIsLoginView(true);
     }
   }, [isAuthenticated, isLoadingAuth]);
 
-  // Показываем спиннер во время проверки авторизации
+  // Закрываем сайдбар при выборе чата на узкой панели
+  useEffect(() => {
+    if (currentChatId && containerRef.current) {
+      if (containerRef.current.offsetWidth < NARROW_THRESHOLD) {
+        setIsSidebarOpen(false);
+      }
+    }
+  }, [currentChatId]);
+
+  // При возврате на главную (без чата) — всегда открываем сайдбар
+  useEffect(() => {
+    if (!currentChatId) {
+      setIsSidebarOpen(true);
+    }
+  }, [currentChatId]);
+
   if (isLoadingAuth) {
     return (
       <div className="min-h-screen w-screen flex items-center justify-center bg-gradient-to-br from-[#cb11ab]/10 via-white to-[#481173]/10">
@@ -31,7 +49,6 @@ function App() {
     );
   }
 
-  // Если не авторизован - показываем форму входа/регистрации
   if (!isAuthenticated) {
     return isLoginView ? (
       <LoginForm onSwitchToRegister={() => setIsLoginView(false)} />
@@ -41,15 +58,22 @@ function App() {
   }
 
   return (
-    <div className="flex h-screen w-screen bg-white overflow-hidden text-gray-900 font-sans">
+    <div
+      ref={containerRef}
+      className="flex h-screen w-screen bg-white overflow-hidden text-gray-900 font-sans"
+    >
       {/* Сайдбар */}
-      <Sidebar />
+      {isSidebarOpen && (
+        <Sidebar onClose={() => setIsSidebarOpen(false)} />
+      )}
 
       {/* Основная область */}
-      <main className="flex-1 flex flex-col h-full overflow-hidden">
+      <main className="flex-1 flex flex-col h-full overflow-hidden min-w-0">
         {currentChatId ? (
           <div key="chat" className="flex-1 flex flex-col h-full view-enter">
-            <ChatWindow />
+            <ChatWindow
+              onOpenSidebar={isSidebarOpen ? undefined : () => setIsSidebarOpen(true)}
+            />
           </div>
         ) : (
           <div key="empty" className="flex-1 flex flex-col h-full">
