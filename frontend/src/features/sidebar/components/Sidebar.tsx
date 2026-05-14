@@ -1,9 +1,13 @@
 import React, { useEffect } from "react";
-import { Plus, LogOut, User, Bot, MessageSquare } from "lucide-react";
+import { Plus, LogOut, User, Bot, MessageSquare, ChevronLeft } from "lucide-react";
 import { useChatStore } from "../../../app/store";
 import { SidebarItem } from "./SidebarItem";
 
-export const Sidebar: React.FC = () => {
+interface SidebarProps {
+  onClose?: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
   const {
     chats,
     currentChatId,
@@ -17,23 +21,31 @@ export const Sidebar: React.FC = () => {
     user,
   } = useChatStore();
 
-  // Загружаем чаты только когда пользователь авторизован
   useEffect(() => {
     if (isAuthenticated) loadChats();
   }, [loadChats, isAuthenticated]);
 
   return (
-    <aside className="w-64 h-full border-r border-gray-200 bg-white flex flex-col">
-      {/* Хедер с кнопкой нового чата */}
+    <aside className="w-64 h-full border-r border-gray-200 bg-white flex flex-col shrink-0">
+      {/* Хедер */}
       <div className="p-4 border-b border-gray-100">
         <div className="flex items-center gap-[10px] mb-3">
           <div className="w-[30px] h-[30px] rounded-[8px] bg-gradient-to-br from-[#cb11ab] to-[#481173] flex items-center justify-center flex-shrink-0">
             <Bot size={15} className="text-white" />
           </div>
-          <span className="text-[13px] font-semibold text-gray-800">WB Ассистент</span>
+          <span className="text-[13px] font-semibold text-gray-800 flex-1">WB Ассистент</span>
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-all"
+              title="Скрыть список чатов"
+            >
+              <ChevronLeft size={16} />
+            </button>
+          )}
         </div>
         <button
-          onClick={() => goHome()}
+          onClick={() => { goHome(); }}
           className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-[#cb11ab] to-[#481173] hover:opacity-90 text-white py-2 px-4 rounded-lg text-sm font-medium transition-all shadow-md"
         >
           <Plus size={16} />
@@ -73,7 +85,7 @@ export const Sidebar: React.FC = () => {
         ))}
       </div>
 
-      {/* Футер с профилем и logout */}
+      {/* Футер */}
       <div className="p-3 border-t border-gray-100">
         <div className="flex items-center gap-3 p-2 rounded-lg bg-gray-50">
           <div className="w-8 h-8 bg-gradient-to-br from-[#cb11ab] to-[#481173] rounded-full flex items-center justify-center">
