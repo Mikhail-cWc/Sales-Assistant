@@ -53,7 +53,6 @@ async def create_grpc_server(config: Config) -> grpc.aio.Server:
         timeout=config.llm.timeout,
         max_retries=config.llm.max_retries,
         streaming=True,
-        reasoning={"effort": "medium"},
     )
 
     retriever = DocumentRetriever(

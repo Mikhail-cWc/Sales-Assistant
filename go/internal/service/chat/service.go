@@ -225,7 +225,7 @@ func (s *Service) SendMessage(req *chat.SendMessageRequest, stream chat.ChatServ
 
 	// Fetch contextSize+1 because the current user message is already in DB
 	// and will be sent separately as query
-	messages, _, err := s.db.ListMessages(stream.Context(), req.GetDialogId(), s.contextSize+1, "")
+	messages, _, err := s.db.ListMessages(stream.Context(), req.GetDialogId(), userID, s.contextSize+1, "")
 	if err != nil {
 		s.logger.Errorw("failed to get context messages", "error", err)
 		return status.Errorf(codes.Internal, "internal error")
@@ -420,7 +420,12 @@ func (s *Service) ListMessages(ctx context.Context, req *chat.ListMessagesReques
 		pageSize = maxPageSize
 	}
 
-	messages, nextPageToken, err := s.db.ListMessages(ctx, req.GetDialogId(), pageSize, req.GetPageToken())
+	userID, err := GetUserIDFromContext(ctx, s.auth)
+	if err != nil {
+		return nil, err
+	}
+
+	messages, nextPageToken, err := s.db.ListMessages(ctx, req.GetDialogId(), userID, pageSize, req.GetPageToken())
 	if err != nil {
 		s.logger.Errorw("failed to list messages", "error", err)
 		metrics.RequestsTotal.WithLabelValues(methodName, "error").Inc()
@@ -447,6 +452,7 @@ func (s *Service) ListMessages(ctx context.Context, req *chat.ListMessagesReques
 			Content:     m.Content,
 			MessageType: messageType,
 			CreatedAt:   timestamppb.New(m.CreatedAt),
+			Reaction:    m.Reaction,
 		})
 	}
 
@@ -526,4 +532,31 @@ func (s *Service) GetFirstMessage(ctx context.Context, req *chat.GetFirstMessage
 		MessageType: messageType,
 		CreatedAt:   timestamppb.New(msg.CreatedAt),
 	}, nil
+}
+
+func (s *Service) SetMessageReaction(ctx context.Context, req *chat.SetMessageReactionRequest) (*chat.SetMessageReactionResponse, error) {
+	userID, err := GetUserIDFromContext(ctx, s.auth)
+	if err != nil {
+		return nil, err
+	}
+
+	reaction := req.GetReaction()
+	messageID := req.GetMessageId()
+
+	switch reaction {
+	case database.ReactionLike, database.ReactionDislike:
+		if err := s.db.UpsertMessageReaction(ctx, messageID, userID, reaction); err != nil {
+			s.logger.Errorw("failed to upsert message reaction", "error", err, "message_id", messageID)
+			return nil, status.Errorf(codes.Internal, "internal error")
+		}
+	case "":
+		if err := s.db.DeleteMessageReaction(ctx, messageID, userID); err != nil {
+			s.logger.Errorw("failed to delete message reaction", "error", err, "message_id", messageID)
+			return nil, status.Errorf(codes.Internal, "internal error")
+		}
+	default:
+		return nil, status.Errorf(codes.InvalidArgument, "invalid reaction: must be 'like', 'dislike', or ''")
+	}
+
+	return &chat.SetMessageReactionResponse{Reaction: reaction}, nil
 }

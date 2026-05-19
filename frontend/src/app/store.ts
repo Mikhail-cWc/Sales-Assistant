@@ -15,10 +15,11 @@ interface ApiDialogsResponse {
 }
 
 interface ApiMessageItem {
-  id?: string;
+  messageId?: string;
   messageType?: string;
   content?: string;
   createdAt?: string;
+  reaction?: string;
 }
 
 interface ApiMessagesResponse {
@@ -100,6 +101,7 @@ interface ChatState {
   goHome: () => void;
   deleteChat: (chatId: string) => Promise<void>;
   sendMessage: (content: string) => Promise<void>;
+  setMessageReaction: (messageId: string, reaction: "like" | "dislike" | null) => Promise<void>;
 
   // Auth methods
   login: (credentials: LoginCredentials) => Promise<void>;
@@ -194,12 +196,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
       // Сериализуем ответ от сервера в Message
       const normalizedMessages: Message[] = (data.messages || []).map(
         (msg) => ({
-          id: msg.id || Math.random().toString(),
+          id: msg.messageId || Math.random().toString(),
           role: msg.messageType === "MESSAGE_TYPE_USER" ? "user" : "bot",
           content: msg.content || "",
           timestamp: msg.createdAt
             ? new Date(msg.createdAt).getTime()
             : Date.now(),
+          reaction:
+            msg.reaction === "like" || msg.reaction === "dislike"
+              ? msg.reaction
+              : null,
         }),
       );
       
@@ -306,6 +312,29 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     let activeBotId = initialBotId;
 
+    let pendingContent = "";
+    let lastFlushedContent = "";
+
+    const flushContent = () => {
+      if (pendingContent !== lastFlushedContent) {
+        const snapshot = pendingContent;
+        lastFlushedContent = snapshot;
+        set((state) => {
+          const currentMessages = [...state.messages];
+          const targetMsgIndex = currentMessages.findIndex(
+            (m) => m.id === activeBotId,
+          );
+          if (targetMsgIndex === -1) return state;
+          const targetMsg = { ...currentMessages[targetMsgIndex] };
+          targetMsg.content = snapshot;
+          currentMessages[targetMsgIndex] = targetMsg;
+          return { messages: currentMessages };
+        });
+      }
+    };
+
+    const flushInterval = setInterval(flushContent, 40);
+
     try {
       // Инициализируем стриминг
       const stream = apiClient.streamChat(
@@ -348,23 +377,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
           });
         }
 
-        // Если в чанке есть текст дописываем его в наше пустое сообщение
+        // Если в чанке есть текст — накапливаем в буфере, флаш происходит по интервалу
         if (textChunk && textChunk.length > 0) {
-          set((state) => {
-            const currentMessages = [...state.messages];
-            const targetMsgIndex = currentMessages.findIndex(
-              (m) => m.id === activeBotId,
-            );
-
-            if (targetMsgIndex === -1) return state;
-
-            const targetMsg = { ...currentMessages[targetMsgIndex] };
-
-            targetMsg.content = (targetMsg.content || "") + textChunk;
-
-            currentMessages[targetMsgIndex] = targetMsg;
-            return { messages: currentMessages };
-          });
+          pendingContent += textChunk;
         }
 
         if (event?.completion) {
@@ -450,7 +465,31 @@ export const useChatStore = create<ChatState>((set, get) => ({
         ),
       }));
     } finally {
+      clearInterval(flushInterval);
+      flushContent();
       set({ isSending: false });
+    }
+  },
+
+  setMessageReaction: async (messageId, reaction) => {
+    const { currentChatId, messages } = get();
+    if (!currentChatId) return;
+
+    const previousMessages = messages;
+    set({
+      messages: messages.map((m) =>
+        m.id === messageId ? { ...m, reaction } : m
+      ),
+    });
+
+    try {
+      await apiClient.put(
+        `/v1/chat/dialogs/${currentChatId}/messages/${messageId}/feedback`,
+        { reaction: reaction ?? "" }
+      );
+    } catch (err) {
+      console.error("Failed to set message reaction:", err);
+      set({ messages: previousMessages });
     }
   },
 

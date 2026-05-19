@@ -61,6 +61,14 @@ service ChatService {
       get: "/v1/chat/messages/{message_id}/events"
     };
   }
+
+  // Set or remove a reaction (like/dislike) on a message
+  rpc SetMessageReaction(SetMessageReactionRequest) returns (SetMessageReactionResponse) {
+    option (google.api.http) = {
+      put: "/v1/chat/dialogs/{dialog_id}/messages/{message_id}/feedback"
+      body: "*"
+    };
+  }
 }
 
 message ListDialogsRequest {
@@ -113,4 +121,14 @@ message GetMessageEventsRequest {
 
 message GetMessageEventsResponse {
   repeated assistant.v1.agent.StreamEvent events = 1;
+}
+
+message SetMessageReactionRequest {
+  string dialog_id = 1;
+  string message_id = 2;
+  string reaction = 3; // "like", "dislike", or "" to remove
+}
+
+message SetMessageReactionResponse {
+  string reaction = 1;
 }
