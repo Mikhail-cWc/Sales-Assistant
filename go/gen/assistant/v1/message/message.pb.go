@@ -79,6 +79,7 @@ type Message struct {
 	MessageType   MessageType            `protobuf:"varint,4,opt,name=message_type,json=messageType,proto3,enum=assistant.v1.message.MessageType" json:"message_type,omitempty"`
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	SourceUrls    []string               `protobuf:"bytes,6,rep,name=source_urls,json=sourceUrls,proto3" json:"source_urls,omitempty"`
+	Reaction      string                 `protobuf:"bytes,7,opt,name=reaction,proto3" json:"reaction,omitempty"` // "like", "dislike", or "" (no reaction)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -155,11 +156,18 @@ func (x *Message) GetSourceUrls() []string {
 	return nil
 }
 
+func (x *Message) GetReaction() string {
+	if x != nil {
+		return x.Reaction
+	}
+	return ""
+}
+
 var File_assistant_v1_message_message_proto protoreflect.FileDescriptor
 
 const file_assistant_v1_message_message_proto_rawDesc = "" +
 	"\n" +
-	"\"assistant/v1/message/message.proto\x12\x14assistant.v1.message\x1a\x1fgoogle/protobuf/timestamp.proto\"\x81\x02\n" +
+	"\"assistant/v1/message/message.proto\x12\x14assistant.v1.message\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9d\x02\n" +
 	"\aMessage\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x1b\n" +
@@ -169,7 +177,8 @@ const file_assistant_v1_message_message_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1f\n" +
 	"\vsource_urls\x18\x06 \x03(\tR\n" +
-	"sourceUrls*^\n" +
+	"sourceUrls\x12\x1a\n" +
+	"\breaction\x18\a \x01(\tR\breaction*^\n" +
 	"\vMessageType\x12\x1c\n" +
 	"\x18MESSAGE_TYPE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11MESSAGE_TYPE_USER\x10\x01\x12\x1a\n" +
