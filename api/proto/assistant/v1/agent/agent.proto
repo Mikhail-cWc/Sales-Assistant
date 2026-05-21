@@ -5,11 +5,19 @@ package assistant.v1.agent;
 option go_package = "github.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent;agent";
 
 enum ToolName {
-  TOOL_NAME_UNSPECIFIED    = 0;
-  TOOL_NAME_RAG_SEARCH     = 1;
-  TOOL_NAME_WB_NEWS        = 2;
-  TOOL_NAME_ANALYTICS      = 3;
-  TOOL_NAME_PRODUCT_SEARCH = 4;
+  TOOL_NAME_UNSPECIFIED      = 0;
+  TOOL_NAME_RAG_SEARCH       = 1;
+  TOOL_NAME_WB_NEWS          = 2;
+  TOOL_NAME_ANALYTICS        = 3; // deprecated, kept for backwards compatibility
+  TOOL_NAME_PRODUCT_SEARCH   = 4;
+  TOOL_NAME_FUNNEL_OVERVIEW  = 5;
+  TOOL_NAME_FUNNEL_HISTORY   = 6;
+  TOOL_NAME_SEARCH_OVERVIEW  = 7;
+  TOOL_NAME_SEARCH_TEXTS     = 8;
+  TOOL_NAME_SEARCH_ORDERS    = 9;
+  TOOL_NAME_STOCK_SNAPSHOT   = 10;
+  TOOL_NAME_PRODUCT_DIAGNOSE        = 11;
+  TOOL_NAME_PRODUCT_EVENTS_CALENDAR = 12;
 }
 
 message AgentMetadata {

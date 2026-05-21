@@ -11,6 +11,16 @@
   100% { transform: translateX(0); }
 }
 
+@keyframes stream-slide-up {
+  from { opacity: 0; transform: translateY(5px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.stream-chunk-new {
+  display: inline;
+  animation: stream-slide-up 0.3s ease forwards;
+}
+
 @keyframes spin-step {
   to { transform: rotate(360deg); }
 }
@@ -26,4 +36,4 @@
 .view-enter            { animation: view-in 0.5s cubic-bezier(.4,0,.2,1) forwards; }
 
 .animate-marquee-left:hover,
-.animate-marquee-right:hover { animation-play-state: paused; }
+.animate-marquee-right:hover { animation-play-state: running; }

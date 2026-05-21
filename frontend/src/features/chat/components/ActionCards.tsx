@@ -54,7 +54,7 @@ function ActionCard({ title, category, text, icon: Icon, color, iconColor, onCli
   return (
     <button
       onClick={() => onClick(text)}
-      className="flex-shrink-0 flex items-center gap-[8px] bg-white border border-[#e5e7eb] rounded-[10px] px-[10px] py-[8px] hover:border-[#cb11ab] hover:bg-[#fdf4fc] hover:-translate-y-[2px] transition-all cursor-pointer"
+      className="flex-shrink-0 flex items-center gap-[8px] bg-white border border-[#e5e7eb] rounded-[10px] px-[10px] py-[8px] hover:border-[#cb11ab] hover:bg-[#fdf4fc] transition-[border-color,background-color] duration-150 cursor-pointer"
     >
       <div
         className="w-[28px] h-[28px] rounded-[6px] flex items-center justify-center flex-shrink-0"
