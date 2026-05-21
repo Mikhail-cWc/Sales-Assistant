@@ -86,3 +86,19 @@ class GetMessageEventsResponse(_message.Message):
     EVENTS_FIELD_NUMBER: _ClassVar[int]
     events: _containers.RepeatedCompositeFieldContainer[_agent_pb2.StreamEvent]
     def __init__(self, events: _Optional[_Iterable[_Union[_agent_pb2.StreamEvent, _Mapping]]] = ...) -> None: ...
+
+class SetMessageReactionRequest(_message.Message):
+    __slots__ = ("dialog_id", "message_id", "reaction")
+    DIALOG_ID_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_ID_FIELD_NUMBER: _ClassVar[int]
+    REACTION_FIELD_NUMBER: _ClassVar[int]
+    dialog_id: str
+    message_id: str
+    reaction: str
+    def __init__(self, dialog_id: _Optional[str] = ..., message_id: _Optional[str] = ..., reaction: _Optional[str] = ...) -> None: ...
+
+class SetMessageReactionResponse(_message.Message):
+    __slots__ = ("reaction",)
+    REACTION_FIELD_NUMBER: _ClassVar[int]
+    reaction: str
+    def __init__(self, reaction: _Optional[str] = ...) -> None: ...

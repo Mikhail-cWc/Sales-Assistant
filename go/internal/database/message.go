@@ -22,6 +22,7 @@ type Message struct {
 	Content     string    `json:"content"`
 	MessageType string    `json:"message_type"`
 	CreatedAt   time.Time `json:"created_at"`
+	Reaction    string    `json:"reaction"` // "like", "dislike", or ""
 }
 
 func (db *DB) CreateMessage(ctx context.Context, dialogID string, userID string, content, messageType string) (msg *Message, err error) {
@@ -141,25 +142,27 @@ func (db *DB) GetFirstMessage(ctx context.Context, dialogID string) (*Message, e
 	return &msg, nil
 }
 
-func (db *DB) ListMessages(ctx context.Context, dialogID string, pageSize int, pageToken string) ([]*Message, string, error) {
+func (db *DB) ListMessages(ctx context.Context, dialogID, userID string, pageSize int, pageToken string) ([]*Message, string, error) {
 	decodedPageToken, err := decodePageToken(pageToken)
 	if err != nil {
 		return nil, "", err
 	}
 
 	baseQuery := `
-		SELECT m.id, m.content, m.message_type, m.created_at
-		FROM messages as m
-		INNER JOIN dialogs d on d.id = m.dialog_id AND d.id = $1
+		SELECT m.id, m.content, m.message_type, m.created_at, COALESCE(r.reaction, '') AS reaction
+		FROM messages AS m
+		INNER JOIN dialogs d ON d.id = m.dialog_id AND d.id = $1
+		LEFT JOIN message_reactions r ON r.message_id = m.id AND r.user_id = $4
 		WHERE m.created_at <= $2
 		ORDER BY m.created_at DESC
 		LIMIT $3
 	`
 
 	firstPageQuery := `
-		SELECT m.id, m.content, m.message_type, m.created_at
-		FROM messages as m
-		INNER JOIN dialogs d on d.id = m.dialog_id AND d.id = $1
+		SELECT m.id, m.content, m.message_type, m.created_at, COALESCE(r.reaction, '') AS reaction
+		FROM messages AS m
+		INNER JOIN dialogs d ON d.id = m.dialog_id AND d.id = $1
+		LEFT JOIN message_reactions r ON r.message_id = m.id AND r.user_id = $3
 		ORDER BY m.created_at DESC
 		LIMIT $2
 	`
@@ -167,9 +170,9 @@ func (db *DB) ListMessages(ctx context.Context, dialogID string, pageSize int, p
 	var rows *sql.Rows
 
 	if pageToken == "" {
-		rows, err = db.QueryContext(ctx, firstPageQuery, dialogID, pageSize+1)
+		rows, err = db.QueryContext(ctx, firstPageQuery, dialogID, pageSize+1, userID)
 	} else {
-		rows, err = db.QueryContext(ctx, baseQuery, dialogID, decodedPageToken.CreatedAt, pageSize+1)
+		rows, err = db.QueryContext(ctx, baseQuery, dialogID, decodedPageToken.CreatedAt, pageSize+1, userID)
 	}
 
 	if err != nil {
@@ -182,7 +185,7 @@ func (db *DB) ListMessages(ctx context.Context, dialogID string, pageSize int, p
 
 	for rows.Next() {
 		var m Message
-		if err := rows.Scan(&m.ID, &m.Content, &m.MessageType, &m.CreatedAt); err != nil {
+		if err := rows.Scan(&m.ID, &m.Content, &m.MessageType, &m.CreatedAt, &m.Reaction); err != nil {
 			return nil, "", fmt.Errorf("scan message: %w", err)
 		}
 		messages = append(messages, &m)

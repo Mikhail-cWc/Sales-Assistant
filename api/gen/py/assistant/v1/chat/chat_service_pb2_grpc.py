@@ -72,6 +72,11 @@ class ChatServiceStub(object):
                 request_serializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetMessageEventsRequest.SerializeToString,
                 response_deserializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetMessageEventsResponse.FromString,
                 _registered_method=True)
+        self.SetMessageReaction = channel.unary_unary(
+                '/assistant.v1.chat.ChatService/SetMessageReaction',
+                request_serializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.SetMessageReactionRequest.SerializeToString,
+                response_deserializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.SetMessageReactionResponse.FromString,
+                _registered_method=True)
 
 
 class ChatServiceServicer(object):
@@ -125,6 +130,13 @@ class ChatServiceServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def SetMessageReaction(self, request, context):
+        """Set or remove a reaction (like/dislike) on a message
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_ChatServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -162,6 +174,11 @@ def add_ChatServiceServicer_to_server(servicer, server):
                     servicer.GetMessageEvents,
                     request_deserializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetMessageEventsRequest.FromString,
                     response_serializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetMessageEventsResponse.SerializeToString,
+            ),
+            'SetMessageReaction': grpc.unary_unary_rpc_method_handler(
+                    servicer.SetMessageReaction,
+                    request_deserializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.SetMessageReactionRequest.FromString,
+                    response_serializer=assistant_dot_v1_dot_chat_dot_chat__service__pb2.SetMessageReactionResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -353,6 +370,33 @@ class ChatService(object):
             '/assistant.v1.chat.ChatService/GetMessageEvents',
             assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetMessageEventsRequest.SerializeToString,
             assistant_dot_v1_dot_chat_dot_chat__service__pb2.GetMessageEventsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SetMessageReaction(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/assistant.v1.chat.ChatService/SetMessageReaction',
+            assistant_dot_v1_dot_chat_dot_chat__service__pb2.SetMessageReactionRequest.SerializeToString,
+            assistant_dot_v1_dot_chat_dot_chat__service__pb2.SetMessageReactionResponse.FromString,
             options,
             channel_credentials,
             insecure,

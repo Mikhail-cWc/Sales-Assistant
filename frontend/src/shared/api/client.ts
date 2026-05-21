@@ -86,6 +86,23 @@ export const apiClient = {
   },
 
   /**
+   * PUT-запрос для обновления ресурсов
+   */
+  async put<T>(endpoint: string, body: unknown): Promise<T> {
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
+      method: "PUT",
+      headers: getAuthHeaders(),
+      body: JSON.stringify(body),
+    });
+
+    if (!response.ok) {
+      throw new ApiError(response.status, await response.text());
+    }
+
+    return response.json();
+  },
+
+  /**
    * DELETE-запрос для удаления ресурсов
    */
   async delete(endpoint: string): Promise<void> {

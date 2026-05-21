@@ -14,11 +14,27 @@ class ToolName(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     TOOL_NAME_WB_NEWS: _ClassVar[ToolName]
     TOOL_NAME_ANALYTICS: _ClassVar[ToolName]
     TOOL_NAME_PRODUCT_SEARCH: _ClassVar[ToolName]
+    TOOL_NAME_FUNNEL_OVERVIEW: _ClassVar[ToolName]
+    TOOL_NAME_FUNNEL_HISTORY: _ClassVar[ToolName]
+    TOOL_NAME_SEARCH_OVERVIEW: _ClassVar[ToolName]
+    TOOL_NAME_SEARCH_TEXTS: _ClassVar[ToolName]
+    TOOL_NAME_SEARCH_ORDERS: _ClassVar[ToolName]
+    TOOL_NAME_STOCK_SNAPSHOT: _ClassVar[ToolName]
+    TOOL_NAME_PRODUCT_DIAGNOSE: _ClassVar[ToolName]
+    TOOL_NAME_PRODUCT_EVENTS_CALENDAR: _ClassVar[ToolName]
 TOOL_NAME_UNSPECIFIED: ToolName
 TOOL_NAME_RAG_SEARCH: ToolName
 TOOL_NAME_WB_NEWS: ToolName
 TOOL_NAME_ANALYTICS: ToolName
 TOOL_NAME_PRODUCT_SEARCH: ToolName
+TOOL_NAME_FUNNEL_OVERVIEW: ToolName
+TOOL_NAME_FUNNEL_HISTORY: ToolName
+TOOL_NAME_SEARCH_OVERVIEW: ToolName
+TOOL_NAME_SEARCH_TEXTS: ToolName
+TOOL_NAME_SEARCH_ORDERS: ToolName
+TOOL_NAME_STOCK_SNAPSHOT: ToolName
+TOOL_NAME_PRODUCT_DIAGNOSE: ToolName
+TOOL_NAME_PRODUCT_EVENTS_CALENDAR: ToolName
 
 class AgentMetadata(_message.Message):
     __slots__ = ("source_urls", "total_tool_calls", "latency_ms")

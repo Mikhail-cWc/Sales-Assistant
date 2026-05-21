@@ -1,10 +1,10 @@
+import json
 import logging
 from typing import Annotated, Optional
 
 from langchain_core.tools import tool
 
 from ...rag.grader import grade_documents_by_score
-from ...rag.prompts import format_document
 from ...rag.retriever import DocumentRetriever
 
 logger = logging.getLogger(__name__)
@@ -17,31 +17,27 @@ def create_rag_search_tool(
     relative_threshold: Optional[float] = 0.8,
     score_drop_threshold: Optional[float] = 0.15,
 ):
-    """
-    Фабричная функция для создания RAG search tool.
-
-    :param retriever: DocumentRetriever для поиска в векторной БД
-    :param default_top_k: Количество документов в финальном результате
-    :param score_threshold: Минимальный порог similarity score
-    :param relative_threshold: Мин. отношение score к лучшему (None — отключить)
-    :param score_drop_threshold: Макс. допустимое падение score (None — отключить)
-    """
     fetch_k = default_top_k * 3
 
     @tool
     async def rag_search(
-        query: Annotated[str, "Поисковый запрос на русском языке. Переформулируй если запрос пользователя размытый."],
+        query: Annotated[
+            str,
+            "Поисковый запрос на русском языке. Переформулируй если запрос пользователя размытый.",
+        ],
         sources: Annotated[
             Optional[list[str]],
             (
                 "Необязательный список slug-ов статей для сужения поиска по конкретным источникам. "
-                "Используй значения поля 'source' из результатов предыдущего вызова rag_search. "
+                "Используй значения поля 'source' из документов предыдущего вызова rag_search. "
                 "Например: ['step-one-fbs-order-processing', 'step-two-fbs-order-processing']. "
                 "Оставь None для поиска по всей базе знаний."
             ),
         ] = None,
     ) -> str:
         """Поиск по базе знаний Wildberries для продавцов (104 статьи на русском языке).
+        Возвращает JSON: {"status": "ok"|"not_found"|"error", "count": N, "documents": [...], "summary": "..."}.
+        Каждый документ содержит поля: index, source (slug для повторного поиска), section_title, content.
 
         ОБЯЗАТЕЛЬНО используй, если вопрос касается:
 
@@ -68,11 +64,11 @@ def create_rag_search_tool(
         Правила вызова:
         - Вызывай НЕСКОЛЬКО РАЗ если вопрос многоаспектный или первый результат неполный.
         - Переформулируй размытый запрос перед поиском.
-        - Параметр sources: используй значения поля 'source' из предыдущих результатов,
+        - Параметр sources: используй значения поля 'source' из документов предыдущего ответа,
           чтобы углубиться по конкретным статьям во втором вызове.
         - НЕ используй для приветствий, общих вопросов не о Wildberries, простых вычислений."""
         try:
-            logger.info(f"RAG search: query='{query[:80]}...'")
+            logger.info("RAG search: query='%s'", query[:80])
 
             qdrant_filter = {"source": sources} if sources else None
 
@@ -84,13 +80,23 @@ def create_rag_search_tool(
             )
 
             if not documents_with_scores:
-                return "По запросу не найдено релевантных документов."
+                return json.dumps(
+                    {
+                        "status": "not_found",
+                        "count": 0,
+                        "documents": [],
+                        "summary": "По запросу не найдено релевантных документов.",
+                    },
+                    ensure_ascii=False,
+                )
 
             scores = [s for _, s in documents_with_scores]
             logger.info(
-                f"Retrieved {len(documents_with_scores)} docs. "
-                f"Scores: min={min(scores):.3f}, max={max(scores):.3f}, "
-                f"avg={sum(scores) / len(scores):.3f}"
+                "Retrieved %d docs. Scores: min=%.3f, max=%.3f, avg=%.3f",
+                len(documents_with_scores),
+                min(scores),
+                max(scores),
+                sum(scores) / len(scores),
             )
 
             documents_with_scores = grade_documents_by_score(
@@ -101,20 +107,51 @@ def create_rag_search_tool(
             )
 
             if not documents_with_scores:
-                return "Найденные документы имеют слишком низкий score релевантности."
+                return json.dumps(
+                    {
+                        "status": "not_found",
+                        "count": 0,
+                        "documents": [],
+                        "summary": "Найденные документы имеют слишком низкий score релевантности.",
+                    },
+                    ensure_ascii=False,
+                )
 
             top_docs = documents_with_scores[:default_top_k]
-
-            parts = []
+            result_docs = []
             for i, (doc, score) in enumerate(top_docs):
-                parts.append(format_document(doc, i))
-                logger.debug(f"Doc {i}: score={score:.3f}")
+                metadata = doc.metadata
+                result_docs.append(
+                    {
+                        "index": i + 1,
+                        "source": metadata.get("source", ""),
+                        "section_title": metadata.get("section_title", ""),
+                        "content": doc.page_content.strip(),
+                    }
+                )
+                logger.debug("Doc %d: score=%.3f", i, score)
 
-            logger.info(f"Returning {len(top_docs)} documents")
-            return "\n\n".join(parts)
+            logger.info("Returning %d documents", len(top_docs))
+            return json.dumps(
+                {
+                    "status": "ok",
+                    "count": len(result_docs),
+                    "documents": result_docs,
+                    "summary": f"Найдено {len(result_docs)} документа(-ов) по запросу.",
+                },
+                ensure_ascii=False,
+            )
 
-        except Exception as e:
-            logger.error(f"Error in rag_search: {e}", exc_info=True)
-            return f"Ошибка при поиске документов: {str(e)}"
+        except Exception as exc:
+            logger.error("Error in rag_search: %s", exc, exc_info=True)
+            return json.dumps(
+                {
+                    "status": "error",
+                    "count": 0,
+                    "documents": [],
+                    "summary": f"Ошибка при поиске документов: {exc}",
+                },
+                ensure_ascii=False,
+            )
 
     return rag_search

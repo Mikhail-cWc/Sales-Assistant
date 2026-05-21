@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:web": "VITE_WEB_PREVIEW=true vite",
     "build": "tsc -b && vite build",
+    "build:web": "VITE_WEB_PREVIEW=true tsc -b && VITE_WEB_PREVIEW=true vite build",
     "lint": "eslint .",
     "preview": "vite preview"
   },

@@ -19,6 +19,7 @@ export interface Message {
   isError?: boolean;
   steps?: StreamStep[];
   sources?: Source[];
+  reaction?: "like" | "dislike" | null;
 }
 
 /**
