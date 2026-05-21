@@ -36,4 +36,4 @@
 .view-enter            { animation: view-in 0.5s cubic-bezier(.4,0,.2,1) forwards; }
 
 .animate-marquee-left:hover,
-.animate-marquee-right:hover { animation-play-state: paused; }
+.animate-marquee-right:hover { animation-play-state: running; }
