@@ -91,10 +91,17 @@ def proto_to_agent_request(
 
 
 _TOOL_NAME_MAP = {
-    "rag_search":     agent_pb2.TOOL_NAME_RAG_SEARCH,
-    "wb_news":        agent_pb2.TOOL_NAME_WB_NEWS,
-    "analytics":      agent_pb2.TOOL_NAME_ANALYTICS,
-    "product_search": agent_pb2.TOOL_NAME_PRODUCT_SEARCH,
+    "rag_search":        agent_pb2.TOOL_NAME_RAG_SEARCH,
+    "wb_news":           agent_pb2.TOOL_NAME_WB_NEWS,
+    "product_search":    agent_pb2.TOOL_NAME_PRODUCT_SEARCH,
+    "funnel_overview":   agent_pb2.TOOL_NAME_FUNNEL_OVERVIEW,
+    "funnel_history":    agent_pb2.TOOL_NAME_FUNNEL_HISTORY,
+    "search_overview":   agent_pb2.TOOL_NAME_SEARCH_OVERVIEW,
+    "search_texts":      agent_pb2.TOOL_NAME_SEARCH_TEXTS,
+    "search_orders":     agent_pb2.TOOL_NAME_SEARCH_ORDERS,
+    "stock_snapshot":             agent_pb2.TOOL_NAME_STOCK_SNAPSHOT,
+    "product_diagnose":           agent_pb2.TOOL_NAME_PRODUCT_DIAGNOSE,
+    "product_events_calendar":    agent_pb2.TOOL_NAME_PRODUCT_EVENTS_CALENDAR,
 }
 
 

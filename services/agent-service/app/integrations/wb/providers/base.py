@@ -80,3 +80,10 @@ class AnalyticsProvider(SourceAwareProvider, Protocol):
     async def get_warehouse_remains_task_status(self, task_id: str) -> str: ...
 
     async def get_warehouse_remains_task_download(self, task_id: str) -> bytes: ...
+
+    async def get_product_events_calendar(
+        self,
+        nm_id: int,
+        start_date: str | None = None,
+        end_date: str | None = None,
+    ) -> dict[str, Any]: ...

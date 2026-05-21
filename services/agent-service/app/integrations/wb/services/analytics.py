@@ -729,3 +729,38 @@ class WBAnalyticsService:
             sdk_methods=sdk_methods,
             capabilities={"jam_search": not await self._is_search_unavailable()},
         )
+
+    async def product_events_calendar(
+        self,
+        nm_id: int,
+        start_date: str | None = None,
+        end_date: str | None = None,
+    ) -> dict[str, Any]:
+        if self._source() != "synthetic":
+            return self._make_envelope(
+                "product_events_calendar",
+                "capability_unavailable",
+                None,
+                "История изменений карточки доступна только в демо-режиме.",
+                errors=[{
+                    "code": "capability_unavailable",
+                    "message": "История изменений карточки доступна только в демо-режиме.",
+                }],
+            )
+
+        result = await self._client.get_product_events_calendar(  # type: ignore[attr-defined]
+            nm_id=nm_id,
+            start_date=start_date,
+            end_date=end_date,
+        )
+        period = result.get("period", {})
+        return self._make_envelope(
+            "product_events_calendar",
+            "ok",
+            result,
+            f"Найдено {result['total_events']} событий для товара {nm_id}.",
+            period=period,
+            sources=["synthetic"],
+            sdk_methods=["synthetic.product_events_calendar"],
+            capabilities={},
+        )

@@ -2,7 +2,30 @@ import copy
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-_REFERENCE_END_DATE = date(2026, 3, 25)
+_REFERENCE_END_DATE = date.today()
+
+
+def _dt(days_offset: int, time_str: str) -> str:
+    """ISO datetime string relative to _REFERENCE_END_DATE with +03:00 timezone."""
+    d = _REFERENCE_END_DATE + timedelta(days=days_offset)
+    return f"{d.isoformat()}T{time_str}+03:00"
+
+
+def _event(
+    days_offset: int,
+    event_type: str,
+    event_label: str,
+    description: str,
+    details: dict[str, Any],
+) -> dict[str, Any]:
+    return {
+        "date": (_REFERENCE_END_DATE + timedelta(days=days_offset)).isoformat(),
+        "event_type": event_type,
+        "event_label": event_label,
+        "description": description,
+        "details": details,
+    }
+
 
 _SELLER = {
     "name": "ООО Северный Маркет",
@@ -14,49 +37,49 @@ _SELLER = {
 _NEWS = [
     {
         "id": 101,
-        "date": "2026-03-02T09:00:00+03:00",
+        "date": _dt(-23, "09:00:00"),
         "header": "Изменение комиссий на спортивную обувь с апреля",
         "content": "С апреля меняются комиссии для части моделей спортивной обуви.",
         "types": [{"id": 2, "name": "Тарифы"}],
     },
     {
         "id": 102,
-        "date": "2026-03-05T11:30:00+03:00",
+        "date": _dt(-20, "11:30:00"),
         "header": "Новый слот поставок на складе Коледино",
         "content": "В расписании поставок открылся дополнительный слот для отгрузок в Коледино.",
         "types": [{"id": 3, "name": "Логистика"}],
     },
     {
         "id": 103,
-        "date": "2026-03-08T14:15:00+03:00",
+        "date": _dt(-17, "14:15:00"),
         "header": "Обновлены требования к фото для fashion-категорий",
         "content": "Для fashion-категорий обновлены рекомендации по основному фото и ракурсам.",
         "types": [{"id": 5, "name": "Контент"}],
     },
     {
         "id": 104,
-        "date": "2026-03-11T10:05:00+03:00",
+        "date": _dt(-14, "10:05:00"),
         "header": "Ускоренная приемка сезонных товаров в Электростали",
         "content": "Сезонные товары на складе Электросталь теперь проходят ускоренную приемку.",
         "types": [{"id": 3, "name": "Логистика"}],
     },
     {
         "id": 105,
-        "date": "2026-03-14T16:20:00+03:00",
+        "date": _dt(-11, "16:20:00"),
         "header": "Алгоритм ранжирования усилил влияние конверсии в заказ",
         "content": "В поисковом ранжировании вырос вес метрик конверсии в заказ.",
         "types": [{"id": 41, "name": "Аналитика продавца"}],
     },
     {
         "id": 106,
-        "date": "2026-03-18T13:45:00+03:00",
+        "date": _dt(-7, "13:45:00"),
         "header": "Для продавцов открыт новый отчет по поисковым фразам",
         "content": "В кабинете появился дополнительный отчет по поисковым фразам.",
         "types": [{"id": 8, "name": "API"}],
     },
     {
         "id": 107,
-        "date": "2026-03-22T12:10:00+03:00",
+        "date": _dt(-3, "12:10:00"),
         "header": "Снижен порог участия в акции выходного дня",
         "content": "Порог входа в акцию выходного дня снижен для ряда категорий.",
         "types": [{"id": 4, "name": "Маркетинг"}],
@@ -199,7 +222,7 @@ _PRODUCTS: list[dict[str, Any]] = [
         "orders_count": 88,
         "buyouts_count": 80,
         "cancel_count": 7,
-        "history_pattern": [0.76, 0.82, 0.91, 0.98, 1.0, 1.12, 1.2],
+        "history_pattern": [1.18, 1.15, 1.10, 0.43, 0.35, 0.55, 0.70],
         "stocks": [
             {"warehouseName": "Коледино", "quantity": 4, "inWayToClient": 2, "inWayFromClient": 0},
             {
@@ -484,7 +507,7 @@ _PRODUCTS: list[dict[str, Any]] = [
         "orders_count": 48,
         "buyouts_count": 44,
         "cancel_count": 2,
-        "history_pattern": [0.78, 0.82, 0.9, 0.95, 1.0, 1.08, 1.15],
+        "history_pattern": [0.80, 0.72, 0.58, 0.40, 0.0, 0.0, 0.0],
         "stocks": [
             {
                 "warehouseName": "Электросталь",
@@ -559,7 +582,7 @@ _PRODUCTS: list[dict[str, Any]] = [
         "orders_count": 142,
         "buyouts_count": 131,
         "cancel_count": 7,
-        "history_pattern": [0.81, 0.85, 0.9, 0.96, 1.0, 1.09, 1.16],
+        "history_pattern": [1.12, 1.08, 1.05, 0.60, 0.08, 0.0, 0.0],
         "stocks": [
             {"warehouseName": "Коледино", "quantity": 0, "inWayToClient": 0, "inWayFromClient": 0},
             {"warehouseName": "Казань", "quantity": 0, "inWayToClient": 0, "inWayFromClient": 0},
@@ -756,6 +779,88 @@ def _build_warehouse_rows(product: dict[str, Any]) -> list[dict[str, str]]:
     ]
 
 
+_EVENTS_BY_NM: dict[int, list[dict[str, Any]]] = {
+    91000101: [
+        _event(-18, "seo_update", "Изменение ключевых запросов и тегов",
+               "Обновлены ключевые запросы: добавлены 5 новых поисковых фраз",
+               {"added": 5, "removed": 2}),
+        _event(-12, "photo_change", "Изменение фотографий",
+               "Добавлено 3 фото в галерею карточки",
+               {"added": 3, "scope": "gallery"}),
+        _event(-5, "promotion_join", "Подключение к акции",
+               "Карточка включена в акцию «Дни распродаж»",
+               {"promotion_name": "Дни распродаж", "discount_pct": 10}),
+    ],
+    91000102: [
+        _event(-22, "price_change", "Изменение цены",
+               "Цена снижена с 4890 до 4590 руб.",
+               {"old_price": 4890, "new_price": 4590, "delta_pct": -6.1}),
+        _event(-10, "description_update", "Обновление описания/характеристик",
+               "Обновлено описание и добавлены характеристики материала",
+               {}),
+    ],
+    91000106: [
+        _event(-15, "stock_replenishment", "Поставка на склад",
+               "Отгружено 45 ед. на склад Коледино",
+               {"warehouse": "Коледино", "quantity": 45}),
+        _event(-4, "price_change", "Изменение цены",
+               "Цена повышена с 4990 до 5490 руб.",
+               {"old_price": 4990, "new_price": 5490, "delta_pct": 10.0}),
+        _event(-1, "price_change", "Изменение цены",
+               "Цена скорректирована с 5490 до 5190 руб.",
+               {"old_price": 5490, "new_price": 5190, "delta_pct": -5.5}),
+    ],
+    91000201: [
+        _event(-20, "seo_update", "Изменение ключевых запросов и тегов",
+               "Обновлены ключевые запросы, добавлены синонимы для категории",
+               {"added": 4, "removed": 1}),
+        _event(-9, "promotion_join", "Подключение к акции",
+               "Карточка включена в акцию «Белая пятница»",
+               {"promotion_name": "Белая пятница", "discount_pct": 15}),
+    ],
+    91000301: [
+        _event(-18, "seo_update", "Изменение ключевых запросов и тегов",
+               "Обновлены теги и ключевые фразы для сезонного продвижения",
+               {"added": 3, "removed": 0}),
+        _event(-6, "promotion_join", "Подключение к акции",
+               "Карточка включена в акцию «Джинсовая неделя»",
+               {"promotion_name": "Джинсовая неделя", "discount_pct": 8}),
+    ],
+    91000401: [
+        _event(-16, "description_update", "Обновление описания/характеристик",
+               "Обновлено описание, добавлены характеристики материала и объёма",
+               {}),
+        _event(-8, "photo_change", "Изменение фотографий",
+               "Заменено 2 фото в галерее на более качественные",
+               {"changed": 2, "scope": "gallery"}),
+        _event(-2, "seo_update", "Изменение ключевых запросов и тегов",
+               "Обновлены поисковые запросы по результатам анализа",
+               {"added": 3, "removed": 2}),
+    ],
+    91000403: [
+        _event(-22, "promotion_end", "Завершение акции",
+               "Завершена акция «Летние хиты»",
+               {"promotion_name": "Летние хиты"}),
+        _event(-5, "stock_out", "Остатки достигли нуля",
+               "Остатки исчерпаны: склады Электросталь и Казань обнулились",
+               {"warehouses": ["Электросталь", "Казань"], "quantity_before": 0}),
+        _event(-2, "price_change", "Изменение цены",
+               "Цена снижена с 1590 до 1390 руб. в ожидании поставки",
+               {"old_price": 1590, "new_price": 1390, "delta_pct": -12.6}),
+    ],
+    91000502: [
+        _event(-20, "price_change", "Изменение цены",
+               "Цена снижена с 1690 до 1490 руб.",
+               {"old_price": 1690, "new_price": 1490, "delta_pct": -11.8}),
+        _event(-14, "stock_replenishment", "Поставка на склад",
+               "Отгружено 80 ед. на склад Коледино",
+               {"warehouse": "Коледино", "quantity": 80}),
+        _event(-3, "penalty", "Контентный или иной штраф",
+               "Применён контентный штраф: главное фото не соответствует характеристикам",
+               {"penalty_type": "content", "reason": "фото не соответствует характеристикам"}),
+    ],
+}
+
 _CARDS = [
     {
         "nm_id": product["nm_id"],
@@ -884,6 +989,31 @@ class SyntheticDataset:
     @classmethod
     def warehouse_rows(cls) -> list[dict[str, str]]:
         return copy.deepcopy(_WAREHOUSE_ROWS)
+
+    @classmethod
+    def product_events_calendar(
+        cls,
+        nm_id: int,
+        start_date: str | None = None,
+        end_date: str | None = None,
+    ) -> dict[str, Any]:
+        today = _REFERENCE_END_DATE
+        start = date.fromisoformat(start_date) if start_date else today - timedelta(days=30)
+        end = date.fromisoformat(end_date) if end_date else today
+
+        events = copy.deepcopy(_EVENTS_BY_NM.get(nm_id, []))
+        events = [
+            e for e in events
+            if start <= date.fromisoformat(e["date"]) <= end
+        ]
+        events.sort(key=lambda e: e["date"])
+
+        return {
+            "nm_id": nm_id,
+            "period": {"start": start.isoformat(), "end": end.isoformat()},
+            "events": events,
+            "total_events": len(events),
+        }
 
     @classmethod
     def catalog_size(cls) -> int:

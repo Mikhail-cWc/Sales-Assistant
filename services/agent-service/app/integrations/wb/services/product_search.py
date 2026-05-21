@@ -28,7 +28,22 @@ class ProductSearchService:
     ) -> dict[str, Any]:
         normalized_query = _normalize_text(query)
         if not normalized_query:
-            return self._validation_error(query, mode, limit, "query is empty")
+            cards = await self._catalog_loader.load_all_cards()
+            return {
+                "status": "ok",
+                "query": query,
+                "mode_requested": mode,
+                "mode_resolved": "list_all",
+                "results": cards[:limit],
+                "meta": {
+                    "cache_hit": True,
+                    "cache_key_scope": self._user_context.cache_scope,
+                    "match_strategy": "list_all",
+                    "total_catalog": len(cards),
+                    "applied_limit": limit,
+                    "capabilities": {"content": True},
+                },
+            }
 
         if mode not in _VALID_MODES:
             return self._validation_error(query, mode, limit, f"unsupported mode: {mode}")
