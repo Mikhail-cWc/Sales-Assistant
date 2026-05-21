@@ -24,7 +24,7 @@ versions = {
 
 agent_llm = {
   api_key     = ""
-  model       = "google/gemini-2.5-flash-lite"
+  model       = "minimax/minimax-m2.7"
   base_url    = "https://openrouter.ai/api/v1"
   timeout     = "60000"
   max_retries = "3"

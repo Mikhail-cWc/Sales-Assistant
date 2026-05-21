@@ -61,12 +61,18 @@ resource "yandex_kubernetes_node_group" "assistant-k8s-node-group" {
   }
 }
 
-# resource "kubernetes_secret" "checker-sa-private-key" {
-#   metadata {
-#     name = "sa-private-key"
-#   }
-#
-#   data = {
-#     "key" = yandex_iam_service_account_key.checker-sa-key.private_key
-#   }
-# }
+data "external" "get_chat_service_pod_ips" {
+  program = [
+    "bash", "-c", <<EOF
+    kubectl get pods -l name=chat-service -o jsonpath='{.items[*].status.podIP}' | jq -R '{ips: .}'
+    EOF
+  ]
+}
+
+locals {
+  chat_service_pod_ips = split(" ", data.external.get_chat_service_pod_ips.result["ips"])
+}
+
+output "chat_service_pod_ips_list" {
+  value = local.chat_service_pod_ips
+}

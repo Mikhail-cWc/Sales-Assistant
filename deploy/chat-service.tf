@@ -45,6 +45,11 @@ resource "kubernetes_deployment" "chat-service-k8s-chat-service-deployment" {
             container_port = var.port
           }
 
+          port {
+            container_port = 2112
+            name           = "metrics"
+          }
+
           env {
             name = "DB_PASSWORD"
             value_from {
@@ -109,8 +114,16 @@ resource "kubernetes_service" "chat-service" {
     }
 
     port {
+      name        = "grpc"
       port        = var.port
       target_port = var.port
+      protocol    = "TCP"
+    }
+
+    port {
+      name        = "metrics"
+      port        = 2112
+      target_port = "2112"
       protocol    = "TCP"
     }
 
