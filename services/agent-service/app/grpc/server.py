@@ -10,10 +10,17 @@ from api.gen.py.assistant.v1.agent import agent_service_pb2_grpc
 
 from ..agent.graph import create_sales_assistant_agent, load_classifier_prompts
 from ..agent.security import SecurityGuard
-from ..agent.tools.analytics import create_analytics_tool
+from ..agent.tools.funnel import create_funnel_history_tool, create_funnel_overview_tool
 from ..agent.tools.product_search import create_product_search_tool
 from ..agent.tools.rag_search import create_rag_search_tool
+from ..agent.tools.search import (
+    create_search_orders_tool,
+    create_search_overview_tool,
+    create_search_texts_tool,
+)
 from ..agent.tools.session_cache import SessionToolCache
+from ..agent.tools.events import create_product_events_calendar_tool
+from ..agent.tools.stock import create_product_diagnose_tool, create_stock_snapshot_tool
 from ..agent.tools.wb_news import create_wb_news_tool
 from ..config import Config
 from ..embeddings.openai_compatible import OpenAICompatibleEmbeddings
@@ -80,11 +87,54 @@ async def create_grpc_server(config: Config) -> grpc.aio.Server:
                 ttl_seconds=config.wb_integration.cache_ttl.news_seconds,
             )
         )
+        analytics_ttl = config.wb_integration.cache_ttl.analytics_seconds
         tools.append(
-            create_analytics_tool(
+            create_funnel_overview_tool(
                 wb_service_factory,
                 session_tool_cache=session_tool_cache,
-                ttl_seconds=config.wb_integration.cache_ttl.analytics_seconds,
+                ttl_seconds=analytics_ttl,
+            )
+        )
+        tools.append(
+            create_funnel_history_tool(
+                wb_service_factory,
+                session_tool_cache=session_tool_cache,
+                ttl_seconds=analytics_ttl,
+            )
+        )
+        tools.append(
+            create_search_overview_tool(
+                wb_service_factory,
+                session_tool_cache=session_tool_cache,
+                ttl_seconds=analytics_ttl,
+            )
+        )
+        tools.append(
+            create_search_texts_tool(
+                wb_service_factory,
+                session_tool_cache=session_tool_cache,
+                ttl_seconds=analytics_ttl,
+            )
+        )
+        tools.append(
+            create_search_orders_tool(
+                wb_service_factory,
+                session_tool_cache=session_tool_cache,
+                ttl_seconds=analytics_ttl,
+            )
+        )
+        tools.append(
+            create_stock_snapshot_tool(
+                wb_service_factory,
+                session_tool_cache=session_tool_cache,
+                ttl_seconds=analytics_ttl,
+            )
+        )
+        tools.append(
+            create_product_diagnose_tool(
+                wb_service_factory,
+                session_tool_cache=session_tool_cache,
+                ttl_seconds=analytics_ttl,
             )
         )
         tools.append(
@@ -92,6 +142,13 @@ async def create_grpc_server(config: Config) -> grpc.aio.Server:
                 wb_service_factory,
                 session_tool_cache=session_tool_cache,
                 ttl_seconds=config.wb_integration.cache_ttl.catalog_seconds,
+            )
+        )
+        tools.append(
+            create_product_events_calendar_tool(
+                wb_service_factory,
+                session_tool_cache=session_tool_cache,
+                ttl_seconds=analytics_ttl,
             )
         )
         logger.info(
@@ -109,7 +166,9 @@ async def create_grpc_server(config: Config) -> grpc.aio.Server:
         security_guard = SecurityGuard(config.security)
         if config.security.classifier_model == config.llm.model:
             classifier_llm = llm
-            logger.info("Security classifier reusing main LLM instance (model=%s)", config.llm.model)
+            logger.info(
+                "Security classifier reusing main LLM instance (model=%s)", config.llm.model
+            )
         else:
             classifier_llm = ChatOpenRouter(
                 model=config.security.classifier_model,

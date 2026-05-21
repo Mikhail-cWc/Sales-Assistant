@@ -102,6 +102,18 @@ class SyntheticAnalyticsProvider(_SyntheticBase):
         _ = task_id
         return "done"
 
+    async def get_product_events_calendar(
+        self,
+        nm_id: int,
+        start_date: str | None = None,
+        end_date: str | None = None,
+    ) -> dict:
+        return SyntheticDataset.product_events_calendar(
+            nm_id=nm_id,
+            start_date=start_date,
+            end_date=end_date,
+        )
+
     async def get_warehouse_remains_task_download(self, task_id: str) -> bytes:
         _ = task_id
         rows = SyntheticDataset.warehouse_rows()
