@@ -2,16 +2,24 @@ import { clsx } from "clsx";
 import type { StreamStep } from "../../../app/types";
 
 const STEP_LABELS: Record<string, string> = {
-  TOOL_NAME_RAG_SEARCH:     "Ищу в базе знаний",
-  TOOL_NAME_WB_NEWS:        "Читаю новости WB",
-  TOOL_NAME_ANALYTICS:      "Считаю аналитику",
-  TOOL_NAME_PRODUCT_SEARCH: "Ищу товары",
-  TOOL_NAME_UNSPECIFIED:    "Думаю",
-  "Анализ запроса":         "Анализ запроса",
+  TOOL_NAME_RAG_SEARCH:       "Ищу в базе знаний",
+  TOOL_NAME_WB_NEWS:          "Читаю новости WB",
+  TOOL_NAME_PRODUCT_SEARCH:   "Ищу товары",
+  TOOL_NAME_FUNNEL_OVERVIEW:  "Анализирую воронку",
+  TOOL_NAME_FUNNEL_HISTORY:   "Смотрю динамику",
+  TOOL_NAME_SEARCH_OVERVIEW:  "Анализирую поиск",
+  TOOL_NAME_SEARCH_TEXTS:     "Ищу поисковые запросы",
+  TOOL_NAME_SEARCH_ORDERS:    "Считаю заказы по запросам",
+  TOOL_NAME_STOCK_SNAPSHOT:   "Проверяю остатки",
+  TOOL_NAME_PRODUCT_DIAGNOSE:        "Диагностирую товар",
+  TOOL_NAME_PRODUCT_EVENTS_CALENDAR: "Просматриваю историю изменений",
+  TOOL_NAME_UNSPECIFIED:      "Думаю",
+  "Анализ запроса":           "Анализ запроса",
 };
 
-const labelStep = (text: string) => {
-  const base = text.replace(/:\s*(готово|ошибка)$/, "").trim();
+const labelStep = (text: unknown) => {
+  const str = typeof text === "string" ? text : String(text ?? "");
+  const base = str.replace(/:\s*(готово|ошибка)$/, "").trim();
   return STEP_LABELS[base] ?? base;
 };
 
@@ -26,25 +34,20 @@ export function AgentSteps({ steps, isStreaming }: AgentStepsProps) {
   if (steps.length === 0) return null;
 
   const startIdx = Math.max(0, steps.length - MAX_VISIBLE);
+  const visibleSteps = steps.slice(startIdx);
 
   return (
     <div className="flex flex-wrap items-center gap-x-[6px] gap-y-[4px]">
-      {steps.map((step, i) => {
-        const isVisible = i >= startIdx;
+      {visibleSteps.map((step, visibleIndex) => {
+        const i = startIdx + visibleIndex;
         const isNewest = i === steps.length - 1 && !step.done && isStreaming;
 
         return (
           <span
             key={`${i}-${step.text}`}
             className={clsx("inline-flex items-center gap-[6px]", isNewest && "view-enter")}
-            style={{
-              maxWidth: isVisible ? "300px" : 0,
-              opacity: isVisible ? 1 : 0,
-              overflow: "hidden",
-              transition: "opacity 0.2s ease-out, max-width 0.25s ease-out",
-            }}
           >
-            {isVisible && i > startIdx && (
+            {visibleIndex > 0 && (
               <span className="text-[11px] text-[#d1d5db]">›</span>
             )}
             {step.done || !isStreaming ? (

@@ -79,6 +79,9 @@ const sourceUrlsToSources = (urls: string[] = []): Source[] =>
     return { label, url };
   });
 
+const getChatTitleFromMessage = (content: string) =>
+  content.slice(0, 30) + (content.length > 30 ? "..." : "");
+
 /**
  * Структура состояния хранилища
  */
@@ -156,9 +159,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           );
 
           if (userMessage && userMessage.content) {
-            const content = userMessage.content;
-            const newTitle =
-              content.slice(0, 30) + (content.length > 30 ? "..." : "");
+            const newTitle = getChatTitleFromMessage(userMessage.content);
             
             set((state) => ({
               chats: state.chats.map((c) =>
@@ -308,6 +309,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set((state) => ({
       messages: [...state.messages, userMsg, botMsg],
       isSending: true,
+      chats: state.chats.map((chat) =>
+        chat.dialogId === currentChatId &&
+        (!chat.title || chat.title === "Новый чат")
+          ? { ...chat, title: getChatTitleFromMessage(content) }
+          : chat,
+      ),
     }));
 
     let activeBotId = initialBotId;
@@ -348,12 +355,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
       // Читаем поток
       for await (const chunk of stream as AsyncIterable<StreamChunk>) {
         const event = chunk.event;
-        const status =
+        const status: string | undefined =
           chunk.status ||
           (event?.thinking ? "Анализ запроса" : undefined) ||
-          event?.toolStart?.toolName ||
-          (event?.toolEnd?.toolName
-            ? `${event.toolEnd.toolName}: ${event.toolEnd.success === false ? "ошибка" : "готово"}`
+          (event?.toolStart?.toolName != null ? String(event.toolStart.toolName) : undefined) ||
+          (event?.toolEnd?.toolName != null
+            ? `${String(event.toolEnd.toolName)}: ${event.toolEnd.success === false ? "ошибка" : "готово"}`
             : undefined);
         const textChunk = chunk.chunk || event?.textChunk?.content;
         const completionSources = event?.completion?.metadata?.sourceUrls;
