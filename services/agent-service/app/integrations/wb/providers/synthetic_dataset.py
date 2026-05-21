@@ -419,7 +419,7 @@ _PRODUCTS: list[dict[str, Any]] = [
         "orders_count": 8,
         "buyouts_count": 7,
         "cancel_count": 1,
-        "history_pattern": [0.65, 0.74, 0.82, 0.93, 1.0, 1.09, 1.17],
+        "history_pattern": [1.65, 1.45, 0.95, 0.55, 0.45, 0.35, 0.3],
         "stocks": [
             {"warehouseName": "Коледино", "quantity": 28, "inWayToClient": 0, "inWayFromClient": 1},
         ],
@@ -439,7 +439,7 @@ _PRODUCTS: list[dict[str, Any]] = [
         "orders_count": 3,
         "buyouts_count": 2,
         "cancel_count": 1,
-        "history_pattern": [0.58, 0.7, 0.82, 0.9, 1.0, 1.14, 1.22],
+        "history_pattern": [2.4, 2.1, 1.1, 0.55, 0.35, 0.2, 0.2],
         "stocks": [
             {"warehouseName": "Казань", "quantity": 19, "inWayToClient": 0, "inWayFromClient": 0},
         ],
@@ -534,7 +534,7 @@ _PRODUCTS: list[dict[str, Any]] = [
         "orders_count": 9,
         "buyouts_count": 8,
         "cancel_count": 1,
-        "history_pattern": [0.0, 0.0, 0.55, 0.82, 1.0, 1.18, 1.26],
+        "history_pattern": [1.55, 1.35, 0.95, 0.62, 0.45, 0.36, 0.3],
         "stocks": [
             {"warehouseName": "Коледино", "quantity": 6, "inWayToClient": 0, "inWayFromClient": 0},
         ],
@@ -650,7 +650,7 @@ _PRODUCTS: list[dict[str, Any]] = [
         "orders_count": 6,
         "buyouts_count": 5,
         "cancel_count": 1,
-        "history_pattern": [0.7, 0.75, 0.84, 0.93, 1.0, 1.12, 1.22],
+        "history_pattern": [1.9, 1.55, 0.9, 0.45, 0.35, 0.25, 0.2],
         "stocks": [
             {"warehouseName": "Коледино", "quantity": 17, "inWayToClient": 0, "inWayFromClient": 0},
         ],
@@ -826,6 +826,22 @@ _EVENTS_BY_NM: dict[int, list[dict[str, Any]]] = {
                "Карточка включена в акцию «Джинсовая неделя»",
                {"promotion_name": "Джинсовая неделя", "discount_pct": 8}),
     ],
+    91000303: [
+        _event(-5, "price_change", "Изменение цены",
+               "Цена повышена с 2690 до 3090 руб.; после повышения снизились заказы из корзины",
+               {"old_price": 2690, "new_price": 3090, "delta_pct": 14.9}),
+        _event(-3, "photo_change", "Изменение фотографий",
+               "Главное фото заменено на более тёмное, товар хуже выделяется в выдаче",
+               {"changed": 1, "scope": "main_photo"}),
+    ],
+    91000304: [
+        _event(-5, "promotion_end", "Завершение акции",
+               "Завершена акция «Джинсовая неделя», скидка 12% снята",
+               {"promotion_name": "Джинсовая неделя", "discount_pct": 12}),
+        _event(-4, "seo_update", "Изменение ключевых запросов и тегов",
+               "Удалены сезонные запросы «шорты женские летние» и «джинсовые шорты»",
+               {"added": 0, "removed": 2}),
+    ],
     91000401: [
         _event(-16, "description_update", "Обновление описания/характеристик",
                "Обновлено описание, добавлены характеристики материала и объёма",
@@ -848,6 +864,14 @@ _EVENTS_BY_NM: dict[int, list[dict[str, Any]]] = {
                "Цена снижена с 1590 до 1390 руб. в ожидании поставки",
                {"old_price": 1590, "new_price": 1390, "delta_pct": -12.6}),
     ],
+    91000404: [
+        _event(-5, "photo_change", "Изменение фотографий",
+               "Главное фото заменено: ноутбук на фото не виден, преимущество товара стало неочевидным",
+               {"changed": 1, "scope": "main_photo"}),
+        _event(-2, "penalty", "Контентный или иной штраф",
+               "Получено предупреждение за несоответствие характеристики «диагональ ноутбука» описанию",
+               {"penalty_type": "content", "reason": "характеристика не совпадает с описанием"}),
+    ],
     91000502: [
         _event(-20, "price_change", "Изменение цены",
                "Цена снижена с 1690 до 1490 руб.",
@@ -858,6 +882,14 @@ _EVENTS_BY_NM: dict[int, list[dict[str, Any]]] = {
         _event(-3, "penalty", "Контентный или иной штраф",
                "Применён контентный штраф: главное фото не соответствует характеристикам",
                {"penalty_type": "content", "reason": "фото не соответствует характеристикам"}),
+    ],
+    91000505: [
+        _event(-5, "price_change", "Изменение цены",
+               "Цена повышена с 1490 до 1790 руб. на фоне сезонного снижения спроса",
+               {"old_price": 1490, "new_price": 1790, "delta_pct": 20.1}),
+        _event(-4, "seo_update", "Изменение ключевых запросов и тегов",
+               "Удалены запросы «плед мягкий» и «плед флисовый серый», новых фраз не добавлено",
+               {"added": 0, "removed": 2}),
     ],
 }
 

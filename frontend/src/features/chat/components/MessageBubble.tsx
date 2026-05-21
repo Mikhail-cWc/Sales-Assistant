@@ -1,4 +1,4 @@
-import React, { useRef, useLayoutEffect, useState } from "react";
+import React, { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { clsx } from "clsx";
@@ -14,25 +14,6 @@ interface MessageBubbleProps {
 export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
   const { role, content, isStreaming, isError, steps = [], sources = [] } = message;
   const [isHovered, setIsHovered] = useState(false);
-
-  const prevContentRef = useRef('');
-  const animKeyRef = useRef(0);
-
-  // Читаем значения, зафиксированные после последнего коммита
-  const prevContent = prevContentRef.current;
-  const newChunk = isStreaming ? content.slice(prevContent.length) : '';
-
-  // Обновляем рефы ПОСЛЕ коммита, чтобы Strict Mode double-render не мешал
-  useLayoutEffect(() => {
-    if (isStreaming) {
-      if (content !== prevContentRef.current) {
-        prevContentRef.current = content;
-        animKeyRef.current += 1;
-      }
-    } else {
-      prevContentRef.current = '';
-    }
-  }, [content, isStreaming]);
 
   if (role === "user") {
     return (
@@ -84,17 +65,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
               isStreaming && "after:content-['▋'] after:ml-0.5 after:text-[#cb11ab] after:text-[0.7em] after:animate-pulse after:align-middle",
             )}
           >
-            {isStreaming ? (
-              <p className="m-0 whitespace-pre-wrap leading-relaxed">
-                {prevContent}
-                {newChunk && (
-                  <span key={animKeyRef.current} className="stream-chunk-new">
-                    {newChunk}
-                  </span>
-                )}
-              </p>
-            ) : (
-              <ReactMarkdown
+            <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 components={{
                   code({ className, children, ...props }) {
@@ -126,7 +97,6 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
               >
                 {content}
               </ReactMarkdown>
-            )}
           </div>
         )}
 
