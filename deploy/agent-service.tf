@@ -279,7 +279,16 @@ resource "kubernetes_deployment" "agent-service-k8s-agent-service-deployment" {
               }
             }
           }
-          
+
+          env {
+            name = "SECURITY_ENABLED"
+            value_from {
+              config_map_key_ref {
+                name = kubernetes_config_map.agent-service_config.metadata.0.name
+                key  = "security-enabled"
+              }
+            }
+          }
         }
       }
     }
@@ -311,6 +320,7 @@ resource "kubernetes_config_map" "agent-service_config" {
     "wb-enabled"     = var.agent_wb.enabled
     "wb-source-mode" = var.agent_wb.source_mode
 
+    "security-enabled" = var.agent_security_classifier.enabled
     "security-classifier-timeout" = var.agent_security_classifier.timeout
     "security-classifier-model" = var.agent_security_classifier.model
   }

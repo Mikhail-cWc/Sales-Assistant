@@ -18,8 +18,8 @@ agent = {
 }
 
 versions = {
-  chat-service = "20260513151515"
-  agent-service  = "20260513151116"
+  chat-service = "20260521232708"
+  agent-service  = "20260521233332"
 }
 
 agent_llm = {

@@ -14,6 +14,7 @@ static_resources:
         typed_config:
           "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
           stat_prefix: ingress_http
+          stream_idle_timeout: 0s
           route_config:
             name: local_route
             virtual_hosts:
@@ -29,7 +30,9 @@ static_resources:
                 allow_credentials: true
               routes:
               - match: { prefix: "/" }
-                route: { cluster: chat_service }
+                route:
+                  cluster: chat_service
+                  timeout: 0s
           http_filters:
           - name: envoy.filters.http.cors
             typed_config:

@@ -145,12 +145,14 @@ variable "agent_wb" {
 
 variable "agent_security_classifier" {
   type = object({
+    enabled = bool
     timeout = string
     model = string
   })
   default = {
+    enabled = "false"
     timeout = "15000"
-    model = "minimax/minimax-m2.7"
+    model = "moonshotai/kimi-k2"
   }
 }
 
