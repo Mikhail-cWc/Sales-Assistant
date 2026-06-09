@@ -16,7 +16,8 @@ const (
 	EventTypeToolEnd    = "tool_end"
 	EventTypeThinking   = "thinking"
 	EventTypeError      = "error"
-	EventTypeCompletion = "completion"
+	EventTypeCompletion          = "completion"
+	EventTypeFollowUpSuggestions = "follow_up_suggestions"
 )
 
 type Event struct {

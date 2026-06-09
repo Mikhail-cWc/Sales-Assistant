@@ -24,28 +24,52 @@ const (
 type ToolName int32
 
 const (
-	ToolName_TOOL_NAME_UNSPECIFIED    ToolName = 0
-	ToolName_TOOL_NAME_RAG_SEARCH     ToolName = 1
-	ToolName_TOOL_NAME_WB_NEWS        ToolName = 2
-	ToolName_TOOL_NAME_ANALYTICS      ToolName = 3
-	ToolName_TOOL_NAME_PRODUCT_SEARCH ToolName = 4
+	ToolName_TOOL_NAME_UNSPECIFIED             ToolName = 0
+	ToolName_TOOL_NAME_RAG_SEARCH              ToolName = 1
+	ToolName_TOOL_NAME_WB_NEWS                 ToolName = 2
+	ToolName_TOOL_NAME_ANALYTICS               ToolName = 3 // deprecated, kept for backwards compatibility
+	ToolName_TOOL_NAME_PRODUCT_SEARCH          ToolName = 4
+	ToolName_TOOL_NAME_FUNNEL_OVERVIEW         ToolName = 5
+	ToolName_TOOL_NAME_FUNNEL_HISTORY          ToolName = 6
+	ToolName_TOOL_NAME_SEARCH_OVERVIEW         ToolName = 7
+	ToolName_TOOL_NAME_SEARCH_TEXTS            ToolName = 8
+	ToolName_TOOL_NAME_SEARCH_ORDERS           ToolName = 9
+	ToolName_TOOL_NAME_STOCK_SNAPSHOT          ToolName = 10
+	ToolName_TOOL_NAME_PRODUCT_DIAGNOSE        ToolName = 11
+	ToolName_TOOL_NAME_PRODUCT_EVENTS_CALENDAR ToolName = 12
 )
 
 // Enum value maps for ToolName.
 var (
 	ToolName_name = map[int32]string{
-		0: "TOOL_NAME_UNSPECIFIED",
-		1: "TOOL_NAME_RAG_SEARCH",
-		2: "TOOL_NAME_WB_NEWS",
-		3: "TOOL_NAME_ANALYTICS",
-		4: "TOOL_NAME_PRODUCT_SEARCH",
+		0:  "TOOL_NAME_UNSPECIFIED",
+		1:  "TOOL_NAME_RAG_SEARCH",
+		2:  "TOOL_NAME_WB_NEWS",
+		3:  "TOOL_NAME_ANALYTICS",
+		4:  "TOOL_NAME_PRODUCT_SEARCH",
+		5:  "TOOL_NAME_FUNNEL_OVERVIEW",
+		6:  "TOOL_NAME_FUNNEL_HISTORY",
+		7:  "TOOL_NAME_SEARCH_OVERVIEW",
+		8:  "TOOL_NAME_SEARCH_TEXTS",
+		9:  "TOOL_NAME_SEARCH_ORDERS",
+		10: "TOOL_NAME_STOCK_SNAPSHOT",
+		11: "TOOL_NAME_PRODUCT_DIAGNOSE",
+		12: "TOOL_NAME_PRODUCT_EVENTS_CALENDAR",
 	}
 	ToolName_value = map[string]int32{
-		"TOOL_NAME_UNSPECIFIED":    0,
-		"TOOL_NAME_RAG_SEARCH":     1,
-		"TOOL_NAME_WB_NEWS":        2,
-		"TOOL_NAME_ANALYTICS":      3,
-		"TOOL_NAME_PRODUCT_SEARCH": 4,
+		"TOOL_NAME_UNSPECIFIED":             0,
+		"TOOL_NAME_RAG_SEARCH":              1,
+		"TOOL_NAME_WB_NEWS":                 2,
+		"TOOL_NAME_ANALYTICS":               3,
+		"TOOL_NAME_PRODUCT_SEARCH":          4,
+		"TOOL_NAME_FUNNEL_OVERVIEW":         5,
+		"TOOL_NAME_FUNNEL_HISTORY":          6,
+		"TOOL_NAME_SEARCH_OVERVIEW":         7,
+		"TOOL_NAME_SEARCH_TEXTS":            8,
+		"TOOL_NAME_SEARCH_ORDERS":           9,
+		"TOOL_NAME_STOCK_SNAPSHOT":          10,
+		"TOOL_NAME_PRODUCT_DIAGNOSE":        11,
+		"TOOL_NAME_PRODUCT_EVENTS_CALENDAR": 12,
 	}
 )
 
@@ -456,6 +480,50 @@ func (x *CompletionEvent) GetMetadata() *AgentMetadata {
 	return nil
 }
 
+type FollowUpSuggestionsEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Suggestions   []string               `protobuf:"bytes,1,rep,name=suggestions,proto3" json:"suggestions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FollowUpSuggestionsEvent) Reset() {
+	*x = FollowUpSuggestionsEvent{}
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FollowUpSuggestionsEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FollowUpSuggestionsEvent) ProtoMessage() {}
+
+func (x *FollowUpSuggestionsEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FollowUpSuggestionsEvent.ProtoReflect.Descriptor instead.
+func (*FollowUpSuggestionsEvent) Descriptor() ([]byte, []int) {
+	return file_assistant_v1_agent_agent_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *FollowUpSuggestionsEvent) GetSuggestions() []string {
+	if x != nil {
+		return x.Suggestions
+	}
+	return nil
+}
+
 type StreamEvent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Event:
@@ -466,6 +534,7 @@ type StreamEvent struct {
 	//	*StreamEvent_Thinking
 	//	*StreamEvent_Error
 	//	*StreamEvent_Completion
+	//	*StreamEvent_FollowUpSuggestions
 	Event         isStreamEvent_Event `protobuf_oneof:"event"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -473,7 +542,7 @@ type StreamEvent struct {
 
 func (x *StreamEvent) Reset() {
 	*x = StreamEvent{}
-	mi := &file_assistant_v1_agent_agent_proto_msgTypes[7]
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -485,7 +554,7 @@ func (x *StreamEvent) String() string {
 func (*StreamEvent) ProtoMessage() {}
 
 func (x *StreamEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1_agent_agent_proto_msgTypes[7]
+	mi := &file_assistant_v1_agent_agent_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -498,7 +567,7 @@ func (x *StreamEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamEvent.ProtoReflect.Descriptor instead.
 func (*StreamEvent) Descriptor() ([]byte, []int) {
-	return file_assistant_v1_agent_agent_proto_rawDescGZIP(), []int{7}
+	return file_assistant_v1_agent_agent_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *StreamEvent) GetEvent() isStreamEvent_Event {
@@ -562,6 +631,15 @@ func (x *StreamEvent) GetCompletion() *CompletionEvent {
 	return nil
 }
 
+func (x *StreamEvent) GetFollowUpSuggestions() *FollowUpSuggestionsEvent {
+	if x != nil {
+		if x, ok := x.Event.(*StreamEvent_FollowUpSuggestions); ok {
+			return x.FollowUpSuggestions
+		}
+	}
+	return nil
+}
+
 type isStreamEvent_Event interface {
 	isStreamEvent_Event()
 }
@@ -590,6 +668,10 @@ type StreamEvent_Completion struct {
 	Completion *CompletionEvent `protobuf:"bytes,6,opt,name=completion,proto3,oneof"`
 }
 
+type StreamEvent_FollowUpSuggestions struct {
+	FollowUpSuggestions *FollowUpSuggestionsEvent `protobuf:"bytes,7,opt,name=follow_up_suggestions,json=followUpSuggestions,proto3,oneof"`
+}
+
 func (*StreamEvent_TextChunk) isStreamEvent_Event() {}
 
 func (*StreamEvent_ToolStart) isStreamEvent_Event() {}
@@ -601,6 +683,8 @@ func (*StreamEvent_Thinking) isStreamEvent_Event() {}
 func (*StreamEvent_Error) isStreamEvent_Event() {}
 
 func (*StreamEvent_Completion) isStreamEvent_Event() {}
+
+func (*StreamEvent_FollowUpSuggestions) isStreamEvent_Event() {}
 
 var File_assistant_v1_agent_agent_proto protoreflect.FileDescriptor
 
@@ -632,7 +716,9 @@ const file_assistant_v1_agent_agent_proto_rawDesc = "" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"m\n" +
 	"\x0fCompletionEvent\x12\x1b\n" +
 	"\tfull_text\x18\x01 \x01(\tR\bfullText\x12=\n" +
-	"\bmetadata\x18\x02 \x01(\v2!.assistant.v1.agent.AgentMetadataR\bmetadata\"\xa4\x03\n" +
+	"\bmetadata\x18\x02 \x01(\v2!.assistant.v1.agent.AgentMetadataR\bmetadata\"<\n" +
+	"\x18FollowUpSuggestionsEvent\x12 \n" +
+	"\vsuggestions\x18\x01 \x03(\tR\vsuggestions\"\x88\x04\n" +
 	"\vStreamEvent\x12C\n" +
 	"\n" +
 	"text_chunk\x18\x01 \x01(\v2\".assistant.v1.agent.TextChunkEventH\x00R\ttextChunk\x12C\n" +
@@ -643,14 +729,24 @@ const file_assistant_v1_agent_agent_proto_rawDesc = "" +
 	"\x05error\x18\x05 \x01(\v2\x1e.assistant.v1.agent.ErrorEventH\x00R\x05error\x12E\n" +
 	"\n" +
 	"completion\x18\x06 \x01(\v2#.assistant.v1.agent.CompletionEventH\x00R\n" +
-	"completionB\a\n" +
-	"\x05event*\x8d\x01\n" +
+	"completion\x12b\n" +
+	"\x15follow_up_suggestions\x18\a \x01(\v2,.assistant.v1.agent.FollowUpSuggestionsEventH\x00R\x13followUpSuggestionsB\a\n" +
+	"\x05event*\x87\x03\n" +
 	"\bToolName\x12\x19\n" +
 	"\x15TOOL_NAME_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14TOOL_NAME_RAG_SEARCH\x10\x01\x12\x15\n" +
 	"\x11TOOL_NAME_WB_NEWS\x10\x02\x12\x17\n" +
 	"\x13TOOL_NAME_ANALYTICS\x10\x03\x12\x1c\n" +
-	"\x18TOOL_NAME_PRODUCT_SEARCH\x10\x04BHZFgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent;agentb\x06proto3"
+	"\x18TOOL_NAME_PRODUCT_SEARCH\x10\x04\x12\x1d\n" +
+	"\x19TOOL_NAME_FUNNEL_OVERVIEW\x10\x05\x12\x1c\n" +
+	"\x18TOOL_NAME_FUNNEL_HISTORY\x10\x06\x12\x1d\n" +
+	"\x19TOOL_NAME_SEARCH_OVERVIEW\x10\a\x12\x1a\n" +
+	"\x16TOOL_NAME_SEARCH_TEXTS\x10\b\x12\x1b\n" +
+	"\x17TOOL_NAME_SEARCH_ORDERS\x10\t\x12\x1c\n" +
+	"\x18TOOL_NAME_STOCK_SNAPSHOT\x10\n" +
+	"\x12\x1e\n" +
+	"\x1aTOOL_NAME_PRODUCT_DIAGNOSE\x10\v\x12%\n" +
+	"!TOOL_NAME_PRODUCT_EVENTS_CALENDAR\x10\fBHZFgithub.com/Mikhail-cWc/Sales-Assistant/go/gen/assistant/v1/agent;agentb\x06proto3"
 
 var (
 	file_assistant_v1_agent_agent_proto_rawDescOnce sync.Once
@@ -665,33 +761,35 @@ func file_assistant_v1_agent_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_assistant_v1_agent_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_assistant_v1_agent_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_assistant_v1_agent_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_assistant_v1_agent_agent_proto_goTypes = []any{
-	(ToolName)(0),              // 0: assistant.v1.agent.ToolName
-	(*AgentMetadata)(nil),      // 1: assistant.v1.agent.AgentMetadata
-	(*TextChunkEvent)(nil),     // 2: assistant.v1.agent.TextChunkEvent
-	(*ThinkingChunkEvent)(nil), // 3: assistant.v1.agent.ThinkingChunkEvent
-	(*ToolStartEvent)(nil),     // 4: assistant.v1.agent.ToolStartEvent
-	(*ToolEndEvent)(nil),       // 5: assistant.v1.agent.ToolEndEvent
-	(*ErrorEvent)(nil),         // 6: assistant.v1.agent.ErrorEvent
-	(*CompletionEvent)(nil),    // 7: assistant.v1.agent.CompletionEvent
-	(*StreamEvent)(nil),        // 8: assistant.v1.agent.StreamEvent
+	(ToolName)(0),                    // 0: assistant.v1.agent.ToolName
+	(*AgentMetadata)(nil),            // 1: assistant.v1.agent.AgentMetadata
+	(*TextChunkEvent)(nil),           // 2: assistant.v1.agent.TextChunkEvent
+	(*ThinkingChunkEvent)(nil),       // 3: assistant.v1.agent.ThinkingChunkEvent
+	(*ToolStartEvent)(nil),           // 4: assistant.v1.agent.ToolStartEvent
+	(*ToolEndEvent)(nil),             // 5: assistant.v1.agent.ToolEndEvent
+	(*ErrorEvent)(nil),               // 6: assistant.v1.agent.ErrorEvent
+	(*CompletionEvent)(nil),          // 7: assistant.v1.agent.CompletionEvent
+	(*FollowUpSuggestionsEvent)(nil), // 8: assistant.v1.agent.FollowUpSuggestionsEvent
+	(*StreamEvent)(nil),              // 9: assistant.v1.agent.StreamEvent
 }
 var file_assistant_v1_agent_agent_proto_depIdxs = []int32{
-	0, // 0: assistant.v1.agent.ToolStartEvent.tool_name:type_name -> assistant.v1.agent.ToolName
-	0, // 1: assistant.v1.agent.ToolEndEvent.tool_name:type_name -> assistant.v1.agent.ToolName
-	1, // 2: assistant.v1.agent.CompletionEvent.metadata:type_name -> assistant.v1.agent.AgentMetadata
-	2, // 3: assistant.v1.agent.StreamEvent.text_chunk:type_name -> assistant.v1.agent.TextChunkEvent
-	4, // 4: assistant.v1.agent.StreamEvent.tool_start:type_name -> assistant.v1.agent.ToolStartEvent
-	5, // 5: assistant.v1.agent.StreamEvent.tool_end:type_name -> assistant.v1.agent.ToolEndEvent
-	3, // 6: assistant.v1.agent.StreamEvent.thinking:type_name -> assistant.v1.agent.ThinkingChunkEvent
-	6, // 7: assistant.v1.agent.StreamEvent.error:type_name -> assistant.v1.agent.ErrorEvent
-	7, // 8: assistant.v1.agent.StreamEvent.completion:type_name -> assistant.v1.agent.CompletionEvent
-	9, // [9:9] is the sub-list for method output_type
-	9, // [9:9] is the sub-list for method input_type
-	9, // [9:9] is the sub-list for extension type_name
-	9, // [9:9] is the sub-list for extension extendee
-	0, // [0:9] is the sub-list for field type_name
+	0,  // 0: assistant.v1.agent.ToolStartEvent.tool_name:type_name -> assistant.v1.agent.ToolName
+	0,  // 1: assistant.v1.agent.ToolEndEvent.tool_name:type_name -> assistant.v1.agent.ToolName
+	1,  // 2: assistant.v1.agent.CompletionEvent.metadata:type_name -> assistant.v1.agent.AgentMetadata
+	2,  // 3: assistant.v1.agent.StreamEvent.text_chunk:type_name -> assistant.v1.agent.TextChunkEvent
+	4,  // 4: assistant.v1.agent.StreamEvent.tool_start:type_name -> assistant.v1.agent.ToolStartEvent
+	5,  // 5: assistant.v1.agent.StreamEvent.tool_end:type_name -> assistant.v1.agent.ToolEndEvent
+	3,  // 6: assistant.v1.agent.StreamEvent.thinking:type_name -> assistant.v1.agent.ThinkingChunkEvent
+	6,  // 7: assistant.v1.agent.StreamEvent.error:type_name -> assistant.v1.agent.ErrorEvent
+	7,  // 8: assistant.v1.agent.StreamEvent.completion:type_name -> assistant.v1.agent.CompletionEvent
+	8,  // 9: assistant.v1.agent.StreamEvent.follow_up_suggestions:type_name -> assistant.v1.agent.FollowUpSuggestionsEvent
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_assistant_v1_agent_agent_proto_init() }
@@ -699,13 +797,14 @@ func file_assistant_v1_agent_agent_proto_init() {
 	if File_assistant_v1_agent_agent_proto != nil {
 		return
 	}
-	file_assistant_v1_agent_agent_proto_msgTypes[7].OneofWrappers = []any{
+	file_assistant_v1_agent_agent_proto_msgTypes[8].OneofWrappers = []any{
 		(*StreamEvent_TextChunk)(nil),
 		(*StreamEvent_ToolStart)(nil),
 		(*StreamEvent_ToolEnd)(nil),
 		(*StreamEvent_Thinking)(nil),
 		(*StreamEvent_Error)(nil),
 		(*StreamEvent_Completion)(nil),
+		(*StreamEvent_FollowUpSuggestions)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -713,7 +812,7 @@ func file_assistant_v1_agent_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_assistant_v1_agent_agent_proto_rawDesc), len(file_assistant_v1_agent_agent_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
