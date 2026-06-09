@@ -9,7 +9,7 @@ requests>=2.31.0
 httpx>=0.25.0
 redis>=5.0.0
 wbsdk
-grpcio>=1.60.0
+grpcio>=1.78.0
 grpcio-tools>=1.60.0
 protobuf>=4.25.0
 python-dotenv>=1.0.0

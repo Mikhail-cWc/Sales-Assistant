@@ -11,7 +11,7 @@ export const ChatInput: React.FC = () => {
       setInput(pendingInput);
       clearPendingInput();
     }
-  }, [pendingInput]);
+  }, [pendingInput, clearPendingInput]);
 
   const handleSend = async () => {
     if (!input.trim() || isSending) return;

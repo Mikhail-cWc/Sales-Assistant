@@ -217,7 +217,7 @@ func testListMessages(t *testing.T, ctx context.Context, db *DB) {
 	})
 
 	t.Run("FirstPage", func(t *testing.T) {
-		result, nextToken, err := db.ListMessages(ctx, dialog.ID, 5, "")
+		result, nextToken, err := db.ListMessages(ctx, dialog.ID, "test-user-1", 5, "")
 		require.NoError(t, err, "ListMessages should succeed")
 		require.Len(t, result, 5, "Should return 5 messages")
 		require.NotEmpty(t, nextToken, "Should have next page token")
@@ -230,10 +230,10 @@ func testListMessages(t *testing.T, ctx context.Context, db *DB) {
 	})
 
 	t.Run("SecondPage", func(t *testing.T) {
-		_, token, err := db.ListMessages(ctx, dialog.ID, 5, "")
+		_, token, err := db.ListMessages(ctx, dialog.ID, "test-user-1", 5, "")
 		require.NoError(t, err)
 
-		result, nextToken, err := db.ListMessages(ctx, dialog.ID, 5, token)
+		result, nextToken, err := db.ListMessages(ctx, dialog.ID, "test-user-1", 5, token)
 		require.NoError(t, err)
 		require.Len(t, result, 5, "Should return 5 messages")
 		require.NotEmpty(t, nextToken, "Should have next page token")
@@ -247,12 +247,12 @@ func testListMessages(t *testing.T, ctx context.Context, db *DB) {
 
 	t.Run("ThirdPage", func(t *testing.T) {
 		var token string
-		_, token, err = db.ListMessages(ctx, dialog.ID, 5, "")
+		_, token, err = db.ListMessages(ctx, dialog.ID, "test-user-1", 5, "")
 		require.NoError(t, err)
-		_, token, err = db.ListMessages(ctx, dialog.ID, 5, token)
+		_, token, err = db.ListMessages(ctx, dialog.ID, "test-user-1", 5, token)
 		require.NoError(t, err)
 
-		result, nextToken, err := db.ListMessages(ctx, dialog.ID, 5, token)
+		result, nextToken, err := db.ListMessages(ctx, dialog.ID, "test-user-1", 5, token)
 		require.NoError(t, err)
 		require.Len(t, result, 5, "Should return 5 messages")
 		require.Empty(t, nextToken, "Should have no next token")
@@ -268,19 +268,19 @@ func testListMessages(t *testing.T, ctx context.Context, db *DB) {
 		emptyDialog, err := db.CreateDialog(ctx, "test-user-1")
 		require.NoError(t, err)
 
-		result, nextToken, err := db.ListMessages(ctx, emptyDialog.ID, 10, "")
+		result, nextToken, err := db.ListMessages(ctx, emptyDialog.ID, "test-user-1", 10, "")
 		require.NoError(t, err)
 		require.Empty(t, result, "Should return empty list")
 		require.Empty(t, nextToken, "Should have no next token")
 	})
 
 	t.Run("InvalidToken", func(t *testing.T) {
-		_, _, err := db.ListMessages(ctx, dialog.ID, 5, "invalid-token")
+		_, _, err := db.ListMessages(ctx, dialog.ID, "test-user-1", 5, "invalid-token")
 		require.Error(t, err, "Should return error for invalid token")
 	})
 
 	t.Run("InvalidDialog", func(t *testing.T) {
-		messages, token, err := db.ListMessages(ctx, "invalid-dialog", 5, "")
+		messages, token, err := db.ListMessages(ctx, "invalid-dialog", "test-user-1", 5, "")
 		require.NoError(t, err)
 		require.Empty(t, messages)
 		require.Empty(t, token)

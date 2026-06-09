@@ -12,6 +12,24 @@ NOTES
 .playwright-cli
 .vite
 
+# Local build artifacts
+go/bin/
+go/chat-client
+go/chat-service
+
+# Terraform local state/cache
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+
+# Generated local development secrets/config
+dev/generated/*
+!dev/generated/.gitignore
+dev/docker/.env
+frontend/.env
+
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
