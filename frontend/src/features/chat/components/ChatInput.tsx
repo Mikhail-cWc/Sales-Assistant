@@ -1,10 +1,17 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { SendHorizontal } from "lucide-react";
 import { useChatStore } from "../../../app/store";
 
 export const ChatInput: React.FC = () => {
   const [input, setInput] = useState("");
-  const { sendMessage, isSending } = useChatStore();
+  const { sendMessage, isSending, pendingInput, clearPendingInput } = useChatStore();
+
+  useEffect(() => {
+    if (pendingInput) {
+      setInput(pendingInput);
+      clearPendingInput();
+    }
+  }, [pendingInput]);
 
   const handleSend = async () => {
     if (!input.trim() || isSending) return;

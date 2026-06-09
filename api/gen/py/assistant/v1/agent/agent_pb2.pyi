@@ -96,18 +96,26 @@ class CompletionEvent(_message.Message):
     metadata: AgentMetadata
     def __init__(self, full_text: _Optional[str] = ..., metadata: _Optional[_Union[AgentMetadata, _Mapping]] = ...) -> None: ...
 
+class FollowUpSuggestionsEvent(_message.Message):
+    __slots__ = ("suggestions",)
+    SUGGESTIONS_FIELD_NUMBER: _ClassVar[int]
+    suggestions: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, suggestions: _Optional[_Iterable[str]] = ...) -> None: ...
+
 class StreamEvent(_message.Message):
-    __slots__ = ("text_chunk", "tool_start", "tool_end", "thinking", "error", "completion")
+    __slots__ = ("text_chunk", "tool_start", "tool_end", "thinking", "error", "completion", "follow_up_suggestions")
     TEXT_CHUNK_FIELD_NUMBER: _ClassVar[int]
     TOOL_START_FIELD_NUMBER: _ClassVar[int]
     TOOL_END_FIELD_NUMBER: _ClassVar[int]
     THINKING_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
     COMPLETION_FIELD_NUMBER: _ClassVar[int]
+    FOLLOW_UP_SUGGESTIONS_FIELD_NUMBER: _ClassVar[int]
     text_chunk: TextChunkEvent
     tool_start: ToolStartEvent
     tool_end: ToolEndEvent
     thinking: ThinkingChunkEvent
     error: ErrorEvent
     completion: CompletionEvent
-    def __init__(self, text_chunk: _Optional[_Union[TextChunkEvent, _Mapping]] = ..., tool_start: _Optional[_Union[ToolStartEvent, _Mapping]] = ..., tool_end: _Optional[_Union[ToolEndEvent, _Mapping]] = ..., thinking: _Optional[_Union[ThinkingChunkEvent, _Mapping]] = ..., error: _Optional[_Union[ErrorEvent, _Mapping]] = ..., completion: _Optional[_Union[CompletionEvent, _Mapping]] = ...) -> None: ...
+    follow_up_suggestions: FollowUpSuggestionsEvent
+    def __init__(self, text_chunk: _Optional[_Union[TextChunkEvent, _Mapping]] = ..., tool_start: _Optional[_Union[ToolStartEvent, _Mapping]] = ..., tool_end: _Optional[_Union[ToolEndEvent, _Mapping]] = ..., thinking: _Optional[_Union[ThinkingChunkEvent, _Mapping]] = ..., error: _Optional[_Union[ErrorEvent, _Mapping]] = ..., completion: _Optional[_Union[CompletionEvent, _Mapping]] = ..., follow_up_suggestions: _Optional[_Union[FollowUpSuggestionsEvent, _Mapping]] = ...) -> None: ...
