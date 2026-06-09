@@ -57,13 +57,18 @@ message CompletionEvent {
   AgentMetadata metadata  = 2;
 }
 
+message FollowUpSuggestionsEvent {
+  repeated string suggestions = 1;
+}
+
 message StreamEvent {
   oneof event {
-    TextChunkEvent     text_chunk  = 1;
-    ToolStartEvent     tool_start  = 2;
-    ToolEndEvent       tool_end    = 3;
-    ThinkingChunkEvent thinking    = 4;
-    ErrorEvent         error       = 5;
-    CompletionEvent    completion  = 6;
+    TextChunkEvent           text_chunk            = 1;
+    ToolStartEvent           tool_start            = 2;
+    ToolEndEvent             tool_end              = 3;
+    ThinkingChunkEvent       thinking              = 4;
+    ErrorEvent               error                 = 5;
+    CompletionEvent          completion            = 6;
+    FollowUpSuggestionsEvent follow_up_suggestions = 7;
   }
 }

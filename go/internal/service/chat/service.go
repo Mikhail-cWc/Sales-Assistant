@@ -395,6 +395,8 @@ func (s *Service) saveEventToDatabase(ctx context.Context, messageID string, eve
 		eventType = database.EventTypeError
 	case *agentpb.StreamEvent_Completion:
 		eventType = database.EventTypeCompletion
+	case *agentpb.StreamEvent_FollowUpSuggestions:
+		eventType = database.EventTypeFollowUpSuggestions
 	default:
 		return nil // Skip unknown event types
 	}

@@ -3,6 +3,7 @@ import { Menu } from "lucide-react";
 import { useChatStore } from "../../../app/store";
 import { MessageBubble } from "./MessageBubble";
 import { ChatInput } from "./ChatInput";
+import { FollowUpBar } from "./FollowUpBar";
 
 interface ChatWindowProps {
   onOpenSidebar?: () => void;
@@ -51,6 +52,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ onOpenSidebar }) => {
         )}
       </div>
 
+      <FollowUpBar />
       <ChatInput />
     </div>
   );

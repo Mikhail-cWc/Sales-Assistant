@@ -57,6 +57,9 @@ interface StreamChunk {
         sourceUrls?: string[];
       };
     };
+    followUpSuggestions?: {
+      suggestions?: string[];
+    };
   };
   completeMessage?: {
     messageId: string;
@@ -98,6 +101,9 @@ interface ChatState {
   user: User | null;            // данные текущего пользователя
   isLoadingAuth: boolean;       // спинер загрузки авторизации
 
+  followUpSuggestions: string[];
+  pendingInput: string;
+
   loadChats: () => Promise<void>;
   selectChat: (chatId: string) => Promise<void>;
   createChat: () => Promise<void>;
@@ -105,6 +111,9 @@ interface ChatState {
   deleteChat: (chatId: string) => Promise<void>;
   sendMessage: (content: string) => Promise<void>;
   setMessageReaction: (messageId: string, reaction: "like" | "dislike" | null) => Promise<void>;
+  setPendingInput: (text: string) => void;
+  clearPendingInput: () => void;
+  clearFollowUpSuggestions: () => void;
 
   // Auth methods
   login: (credentials: LoginCredentials) => Promise<void>;
@@ -120,6 +129,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
   isLoadingChats: false,
   isLoadingMessages: false,
   isSending: false,
+  followUpSuggestions: [],
+  pendingInput: "",
+
+  setPendingInput: (text) => set({ pendingInput: text }),
+  clearPendingInput: () => set({ pendingInput: "" }),
+  clearFollowUpSuggestions: () => set({ followUpSuggestions: [] }),
 
   // Auth state
   isAuthenticated: false,
@@ -286,6 +301,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const { currentChatId, isSending } = get();
     if (!currentChatId || isSending) return;
 
+    set({ followUpSuggestions: [], pendingInput: "" });
+
     // Создаём сообщение
     const userMsg: Message = {
       id: Date.now().toString(),
@@ -408,6 +425,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
             currentMessages[targetMsgIndex] = targetMsg;
             return { messages: currentMessages };
           });
+        }
+
+        if (event?.followUpSuggestions?.suggestions?.length) {
+          set({ followUpSuggestions: event.followUpSuggestions.suggestions });
         }
 
         if (event?.error) {
